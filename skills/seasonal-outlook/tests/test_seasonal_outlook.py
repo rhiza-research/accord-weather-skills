@@ -1,4 +1,4 @@
-"""seasonal-outlook: the one-call recipe (fetch models + obs, seasonal_mme, map), acmadDL stubbed."""
+"""seasonal-outlook: the one-call recipe (models + obs, seasonal_mme, map), acmadDL stubbed."""
 
 import numpy as np
 import pytest
@@ -14,11 +14,11 @@ def skill():
     return load_skill("seasonal-outlook", "seasonal_outlook").seasonal_outlook
 
 
-def test_outlook_writes_forecast_cv_hindcast_and_map(tmp_path, skill, fake_acmaddl):
+def test_outlook_writes_forecast_cv_hindcast_and_map(tmp_path, skill, fake_acmaddl, year_obs):
     fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
     run_skill(skill, "--init", "2025-02", "--target", "MAM", "--bbox", "5/34/-5/42", "--models", "nmme/ccsm4",
               "--models", "nmme/cfsv2", "--hindcast", "2001", "2012", "--method", "bcsd", "--cv-window", "1",
-              "-o", fc, "-o", cv, "-o", png)
+              "--obs", _year_obs_zarr(tmp_path, year_obs), "-o", fc, "-o", cv, "-o", png)
     f = xr.open_zarr(fc, consolidated=True)
     assert list(f.data_vars) == ["probability"] and C.is_tercile_file(f) and f.attrs["cross_validated"] is False
     assert "init_time" not in f.dims and str(f["time"].values)[:10] == "2025-02-01"
@@ -31,25 +31,24 @@ def test_outlook_writes_forecast_cv_hindcast_and_map(tmp_path, skill, fake_acmad
     roster = fake_acmaddl["assemble"][-1]["roster"]
     assert [row[1] for row in roster] == ["nmme/ccsm4", "nmme/cfsv2"] and roster[0][2] == (2001, 2012)
     assert fake_acmaddl["assemble"][-1]["region"] == [-5.0, 5.0, 34.0, 42.0]
-    obs_call = fake_acmaddl["fetch"][-1]
-    assert obs_call["product"] == "obs/chirps-v3-monthly" and obs_call["seasonal"] == "mean"
+    assert not fake_acmaddl["fetch"]
 
 
-def test_outlook_defaults_to_six_nmme_models(tmp_path, skill, fake_acmaddl):
+def test_outlook_defaults_to_six_nmme_models(tmp_path, skill, fake_acmaddl, year_obs):
     fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
     run_skill(skill, "--init", "2025-02", "--target", "MAM", "--bbox", "5/34/-5/42", "--hindcast", "2001", "2012",
-              "--method", "bcsd", "--cv-window", "1", "-o", fc, "-o", cv, "-o", png)
+              "--method", "bcsd", "--cv-window", "1", "--obs", _year_obs_zarr(tmp_path, year_obs), "-o", fc, "-o", cv, "-o", png)
     assert len(fake_acmaddl["assemble"][-1]["roster"]) == 6
 
 
-def test_outlook_needs_three_outputs(tmp_path, skill, fake_acmaddl, capsys):
+def test_outlook_needs_three_outputs(tmp_path, skill, fake_acmaddl, capsys, year_obs):
     with pytest.raises(SystemExit):
         run_skill(skill, "--init", "2025-02", "--target", "MAM", "--bbox", "5/34/-5/42", "--hindcast", "2001", "2012",
-                  "--method", "bcsd", "-o", str(tmp_path / "only.zarr"))
+                  "--method", "bcsd", "--obs", _year_obs_zarr(tmp_path, year_obs), "-o", str(tmp_path / "only.zarr"))
     assert "3" in capsys.readouterr().err
 
 
-def test_outlook_names_the_model_without_data(tmp_path, skill, fake_acmaddl, monkeypatch, capsys):
+def test_outlook_names_the_model_without_data(tmp_path, skill, fake_acmaddl, monkeypatch, capsys, year_obs):
     # acmadDL's assemble is all-or-nothing and reports "no data for 2026-2026" without
     # saying which model; the skill must name it and suggest --models for the others.
     import acmaddl
@@ -65,17 +64,9 @@ def test_outlook_names_the_model_without_data(tmp_path, skill, fake_acmaddl, mon
     fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
     run_expecting_usage_error(
         capsys, skill, "--init", "2026-09", "--target", "OND", "--bbox", "5/34/-5/42", "--hindcast", "2001", "2012",
-        "--method", "bcsd", "--cv-window", "1", "-o", fc, "-o", cv, "-o", png,
+        "--method", "bcsd", "--cv-window", "1", "--obs", _year_obs_zarr(tmp_path, year_obs), "-o", fc, "-o", cv, "-o", png,
         match=r"nmme/spear.*no data for 2026-2026.*--models nmme/ccsm4 --models nmme/cfsv2 --models nmme/geoss2s "
               r"--models nmme/cansipsic4 --models nmme/cesm1")
-
-
-@pytest.mark.integration
-def test_outlook_live_kenya_ond(tmp_path, skill):
-    fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
-    run_skill(skill, "--init", "2025-09", "--target", "OND", "--bbox", "5/34/-5/42", "--models", "nmme/ccsm4",
-              "--hindcast", "1993", "2016", "--method", "bcsd", "-o", fc, "-o", cv, "-o", png)
-    assert open(png, "rb").read(4) == b"\x89PNG"
 
 
 def _year_obs_zarr(tmp_path, year_obs, years=None):

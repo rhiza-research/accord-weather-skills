@@ -1,12 +1,12 @@
 ---
 name: seasonal-outlook
-description: "ACMAD's standard seasonal rainfall (or temperature) outlook in one call: fetch the NMME/C3S models and the observations for a season and box (or take either from Zarr files), run africas2s's multi-model pipeline with leave-year-out cross-validation, and write the tercile probability forecast (with skill scores), the cross-validated hindcast, and the dominant-tercile map. Use when a task asks for a seasonal outlook for a region."
+description: "ACMAD's standard seasonal rainfall (or temperature) outlook in one call: fetch the NMME/C3S models for a season and box (or take them from Zarr files), take seasonal observations from a Zarr file, run africas2s's multi-model pipeline with leave-year-out cross-validation, and write the tercile probability forecast (with skill scores), the cross-validated hindcast, and the dominant-tercile map. Use when a task asks for a seasonal outlook for a region."
 license: MIT
-compatibility: Requires Python 3.12 and uv. Needs network access for the fetches (NMME and CHIRPS need no credentials; c3s/* needs a CDS key). The first run for a new region downloads six models and CHIRPS and runs cross-validation, which takes a few minutes. Repeats on the same machine take about 30 seconds (acmadDL cache under ACMADDL_CACHE_DIR, default ~/.nuthatch/caches). The first run on a machine also installs the ACCORD libraries (about a minute).
+compatibility: Requires Python 3.12 and uv. Needs network access when it fetches `--models` (NMME needs no credentials; c3s/* needs a CDS key). The first run for a new region downloads six models and runs cross-validation, which takes a few minutes; with `--model-hindcast` files it takes under a minute. Repeats on the same machine take about 30 seconds (acmadDL cache under ACMADDL_CACHE_DIR, default ~/.nuthatch/caches). The first run on a machine also installs the ACCORD libraries (about a minute).
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py *)
 metadata:
   catalog-group: transforms
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # seasonal-outlook
@@ -16,7 +16,7 @@ Runs the same recipe as the hosted ACCORD service: models and observations in, a
 ## Usage
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py --init YYYY-MM --target MAM [--bbox N/W/S/E] [--models nmme/ccsm4 --models nmme/cfsv2 ... | --model-hindcast HIND.zarr --model-forecast FC.zarr ...] [--predictand obs/chirps-v3-monthly | --obs OBS.zarr] [-v precip|temp] [--hindcast 1993 2016] [--method cca] [--cv-window 5] [--title TEXT] -o FORECAST.zarr -o HINDCAST.zarr -o MAP.png
+uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py --init YYYY-MM --target MAM [--bbox N/W/S/E] [--models nmme/ccsm4 --models nmme/cfsv2 ... | --model-hindcast HIND.zarr --model-forecast FC.zarr ...] --obs OBS.zarr [-v precip|temp] [--hindcast 1993 2016] [--method cca] [--cv-window 5] [--title TEXT] -o FORECAST.zarr -o HINDCAST.zarr -o MAP.png
 ```
 
 Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast, and the map.
@@ -25,12 +25,11 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 
 - `--init`: issuance month as `YYYY-MM`. Required.
 - `--target`: target season as month initials, such as `MAM`, `JJAS`, or `OND`. Required.
-- `--bbox`: bounding box as `N/W/S/E` in decimal degrees. Required when the skill fetches models or observations; not used with `--model-hindcast` and `--obs`.
+- `--bbox`: bounding box as `N/W/S/E` in decimal degrees. Required with `--models`; not used with `--model-hindcast`.
 - `--models`: acmadDL forecast product ID. Repeat for several models. Default: the six NMME precipitation models (`nmme/ccsm4`, `nmme/cfsv2`, `nmme/geoss2s`, `nmme/cansipsic4`, `nmme/spear`, and `nmme/cesm1`). Keep several, because with one model the pooled probabilities collapse to 0 or 1 except under `cca`.
 - `--model-hindcast`: a model's seasonal hindcast Zarr store to use instead of fetching `--models`: one value per init year (one lead, the season), members kept, on any grid. Repeat for several models. Hindcast years outside `--hindcast` are dropped.
 - `--model-forecast`: that model's forecast for `--init`, one per `--model-hindcast`, in the same order.
-- `--predictand`: acmadDL observation product to fetch. Default `obs/chirps-v3-monthly` (rainfall). For temperature, use `obs/era5`. Ignored with `--obs`.
-- `--obs`: seasonal observations Zarr store to use instead of fetching `--predictand`: one value per year, on a `time` axis or a `year` dimension, covering every `--hindcast` year. Any gridded observation source works; see "Observations from other skills" below. The forecast is issued on this grid.
+- `--obs`: seasonal observations Zarr store: one value per year, on a `time` axis or a `year` dimension, covering every `--hindcast` year. Required. Any gridded observation source works; see "Observations from other skills" below. The forecast is issued on this grid.
 - `--variable`, `-v`: `precip` (default) or `temp`.
 - `--hindcast`: `FIRST LAST` years. Default `1993 2016`.
 - `--method`: `cca` (default, PyCPT-style), `bcsd`, `qm`, `dqm`, `delta`, `climatology` (a no-skill baseline), or `rank-analog`.
@@ -49,7 +48,6 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 - Skill scores are computed on held-out years. Treat a `score_rpss` below 0 as no skill, below 0.05 as marginal, and below 0.15 as modest.
 - If a model has no issuance for `--init` at the data source, the error names it and lists `--models` flags for the models that do.
 - `--model-hindcast` and `--model-forecast` take model data from any skill, as long as each holds one seasonal value per init: average the season's leads first (`aggregate-temporal` on the lead axis). The pipeline is the same as with `--models`; only the fetch is skipped.
-- acmadDL doesn't yet support wrap-around seasons (`DJF`) for the CHIRPS predictand.
 
 ### Observations from other skills
 

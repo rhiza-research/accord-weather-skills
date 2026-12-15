@@ -48,7 +48,7 @@ When this provider is in the catalog, the skills appear in the catalog's own `we
 
 The first run on a machine builds the script environment, which takes about a minute for 250 packages. Later runs start in seconds. The first `seasonal-outlook` for a new region downloads six models and CHIRPS and runs cross-validation, which takes 15 to 25 minutes. Repeats on the same machine take about 30 seconds, because acmadDL caches downloads under `ACMADDL_CACHE_DIR` (default `~/.nuthatch/caches`). The first `plot-terciles` might download Natural Earth borders.
 
-Credentials: `nmme/*` and `obs/chirps-*` need none. `c3s/*` needs a Copernicus CDS key, set through `CDSAPI_URL` and `CDSAPI_KEY` or `~/.cdsapirc`.
+Credentials: `nmme/*` needs none. `c3s/*` needs a Copernicus CDS key, set through `CDSAPI_URL` and `CDSAPI_KEY` or `~/.cdsapirc`.
 
 ## Get a Kenya outlook
 
@@ -61,13 +61,12 @@ uv run skills/seasonal-outlook/scripts/seasonal_outlook.py --init 2025-09 --targ
 
 Or you can run the building blocks, which let an agent choose each step:
 
-1. Fetch the model hindcast, the model forecast, and the observations onto one grid:
+1. Fetch the model hindcast and forecast, and build seasonal observations from CHIRPS (`dynamical-fetch`, then the steps under "Observations from other skills" in `skills/seasonal-outlook/SKILL.md`) and `coarsen` them onto the model grid as `chirps_ond.zarr`:
 
    ```bash
    F=skills; B=5/34/-5/42
    uv run $F/accord-fetch/scripts/accord_fetch.py --product nmme/ccsm4 -v precip --init 2025-09 --target OND --hindcast 1993 2016 --bbox $B --grid-res 1 -o ccsm4_hind.zarr
    uv run $F/accord-fetch/scripts/accord_fetch.py --product nmme/ccsm4 -v precip --init 2025-09 --target OND --bbox $B --grid-res 1 -o ccsm4_fc.zarr
-   uv run $F/accord-fetch/scripts/accord_fetch.py --product obs/chirps-v3-monthly -v precip --target OND --hindcast 1993 2016 --bbox $B --grid-res 1 -o chirps_ond.zarr
    ```
 
 2. Build the cross-validated hindcast and score it:
@@ -107,7 +106,7 @@ The weather-skills vocabulary has no year axis and no tercile dimension, so the 
 - A fetch's provenance history has one entry, the fetch itself. The `weather_skills_source` and `acmaddl_version` attributes say where the data came from.
 - `seasonal-ensemble` offers `uniform`, `skill_weighted`, and `drop_worst`. `bma` and `--optimize-ensemble` need continuous hindcasts, which the library doesn't take from tercile files. Skill-based weights are fit in sample, so only a uniform ensemble of hindcasts stays `cross_validated: true`.
 - A `lead_time` is nominal: the offset from the issuance to the season's first day in a non-leap year, and zero when the issuance month opens the season. `target_season` is the authoritative label.
-- `accord-fetch` is seasonal-shaped (`nmme/*`, `c3s/*`, `obs/*`). For acmadDL's sub-seasonal and daily products, use Rhiza's own fetchers.
+- `accord-fetch` is seasonal-shaped (`nmme/*`, `c3s/*`). For acmadDL's sub-seasonal and daily products, use Rhiza's own fetchers.
 
 ## Develop
 

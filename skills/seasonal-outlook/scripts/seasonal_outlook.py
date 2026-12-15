@@ -22,7 +22,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.4.0"
+_SKILL_VERSION = "0.5.0"
 
 NMME_PRECIP_MODELS = ["nmme/ccsm4", "nmme/cfsv2", "nmme/geoss2s", "nmme/cansipsic4", "nmme/spear", "nmme/cesm1"]
 METHODS = ["cca", "bcsd", "qm", "dqm", "delta", "climatology", "rank-analog"]
@@ -71,11 +71,8 @@ def _models_failure(acmaddl, roster, variable, init, target, region, exc):
                              "year, members kept, from any skill. Repeat for several models.")
 @weather_skill.argument("--model-forecast", type=PREDICTOR, action="append", dest="model_forecast",
                         help="That model's forecast for --init; one per --model-hindcast, in the same order.")
-@weather_skill.argument("--predictand", default="obs/chirps-v3-monthly",
-                        help="acmadDL observation product to fetch (default obs/chirps-v3-monthly rainfall; obs/era5 for "
-                             "temperature). Ignored with --obs.")
-@weather_skill.argument("--obs", type=Dataset("spatial"), dest="obs",
-                        help="Seasonal observations Zarr to use instead of fetching --predictand: one value per year on "
+@weather_skill.argument("--obs", type=Dataset("spatial"), dest="obs", required=True,
+                        help="Seasonal observations Zarr: one value per year on "
                              "a time axis or a year dimension, covering the --hindcast years (e.g. summarize-dim --by "
                              "year over a CHIRPS or IMERG fetch).")
 @weather_skill.argument("-v", "--variable", choices=["precip", "temp"], default="precip", help="Variable to forecast.")
@@ -86,7 +83,7 @@ def _models_failure(acmaddl, roster, variable, init, target, region, exc):
 @weather_skill.argument("--cv-window", type=int, default=5, help="Years left out per cross-validation fold (5 matches PyCPT).")
 @weather_skill.argument("--title", help="Map title; default built from the request.")
 def seasonal_outlook(output, init, target, bbox=None, models=None, model_hindcast=None, model_forecast=None,
-                     predictand="obs/chirps-v3-monthly", obs=None,
+                     obs=None,
                      variable="precip", hindcast=(1993, 2016), method="cca", cv_window=5, title=None, **kwargs):
     """ACMAD's standard seasonal workflow in one call. Three outputs, in this order:
     -o FORECAST.zarr (tercile probabilities for the issuance, with skill scores in attrs)
@@ -132,18 +129,8 @@ def seasonal_outlook(output, init, target, bbox=None, models=None, model_hindcas
             tracks = acmaddl.assemble(roster, variable, init=init, target=target, region=region, verbose=False)
         except Exception as exc:  # noqa: BLE001
             raise UsageError(_models_failure(acmaddl, roster, variable, init, target, region, exc)) from exc
-    if obs is not None:
-        observed = C.obs_to_year_axis(obs, years=window)
-        predictand = f"input:{observed.name}"
-    else:
-        if bbox is None:
-            raise UsageError("--bbox is required to fetch the --predictand; or pass --obs")
-        try:
-            obs_raw = acmaddl.fetch(predictand, variable, region=region, hindcast=window, target=target,
-                                    seasonal="mean", verbose=False, progress=False)
-        except Exception as exc:  # noqa: BLE001
-            raise UsageError(f"fetching the predictand failed: {type(exc).__name__}: {exc}") from exc
-        observed = obs_raw[variable] if hasattr(obs_raw, "data_vars") else obs_raw
+    observed = C.obs_to_year_axis(obs, years=window)
+    predictand = f"input:{observed.name}"
 
     # Forecast-year probabilities: pooled aggregation measures spread across models; under CCA
     # the library derives them from the regression error instead (CPT's Student-t path).
