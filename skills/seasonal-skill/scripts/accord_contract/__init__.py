@@ -208,6 +208,27 @@ def to_year_axis(ds, variable=None):
     return da
 
 
+def obs_to_year_axis(ds, variable=None, years=None):
+    """Seasonal observations → ``(year, lat, lon)``.
+
+    Takes one value per year on a ``time`` axis (accord-fetch) or a ``year`` dim
+    (``summarize-dim --by year`` over any observation Zarr). With ``years=(first, last)``,
+    keeps those years and names any that are missing.
+    """
+    da = to_year_axis(ds, variable)
+    if "year" not in da.dims:
+        raise UsageError("observations need one seasonal value per year, on a time axis or a year dimension, over "
+                         "several years: aggregate daily or monthly observations with label-group --time year, then "
+                         "summarize-dim --by year")
+    if years is not None:
+        first, last = int(years[0]), int(years[1])
+        missing = sorted(set(range(first, last + 1)) - set(da["year"].values.tolist()))
+        if missing:
+            raise UsageError(f"the observations lack {len(missing)} of the years {first}-{last}: {missing}")
+        da = da.sel(year=slice(first, last))
+    return da
+
+
 # --- tercile probabilities: ACCORD's tercile dim <-> the standard tercile dim --
 
 def is_tercile_file(ds):

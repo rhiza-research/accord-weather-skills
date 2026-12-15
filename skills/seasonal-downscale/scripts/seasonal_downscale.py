@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.2.0"
+_SKILL_VERSION = "0.3.0"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 
@@ -35,8 +35,8 @@ def season_of(da, init_month, target):
 @weather_skill(name="seasonal-downscale", version=_SKILL_VERSION)
 @weather_skill.argument("--hindcast", type=PREDICTOR, required=True, dest="hindcast",
                         help="Model hindcast Zarr from accord-fetch: one init_time per year, members kept.")
-@weather_skill.argument("--obs", type=Dataset("observations"), required=True, dest="obs",
-                        help="Seasonal observations Zarr from accord-fetch (time, lat, lon): the target grid.")
+@weather_skill.argument("--obs", type=Dataset("spatial"), required=True, dest="obs",
+                        help="Seasonal observations Zarr, one value per year (time axis or year dim): the target grid.")
 @weather_skill.argument("--forecast", type=PREDICTOR, dest="forecast",
                         help="The model's real-time forecast (one issuance). Without it the last hindcast "
                              "year is predicted as a sanity check.")
@@ -61,7 +61,7 @@ def seasonal_downscale(hindcast, obs, output, forecast=None, method="bcsd", outp
     hind = C.to_year_axis(hindcast)
     if "year" not in hind.dims:
         raise UsageError("--hindcast must hold several issuances (a hindcast on an init_time axis), not one forecast")
-    o = C.to_year_axis(obs)
+    o = C.obs_to_year_axis(obs)
     month, season = season_of(hind, init_month, target)
     fc = None
     if forecast is not None:

@@ -17,14 +17,14 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.2.0"
+_SKILL_VERSION = "0.3.0"
 
 
 @weather_skill(name="seasonal-skill", version=_SKILL_VERSION)
 @weather_skill.argument("--forecast", type=Dataset("any"), required=True, dest="forecast",
                         help="A cross-validated tercile hindcast Zarr (seasonal-calibrate --cv loyo or seasonal-outlook).")
-@weather_skill.argument("--obs", type=Dataset("observations"), required=True, dest="obs",
-                        help="Seasonal observations Zarr from accord-fetch, same grid and years.")
+@weather_skill.argument("--obs", type=Dataset("spatial"), required=True, dest="obs",
+                        help="Seasonal observations Zarr, one value per year (time axis or year dim), same grid and years.")
 @weather_skill.argument("--metrics", action="append",
                         help="Metric name, repeatable: rpss (default), roc, reliability, ... or a preset such as svslrf.")
 @weather_skill.argument("--options", help='JSON object forwarded to every metric, e.g. {"bounded": true}.')
@@ -50,7 +50,7 @@ def seasonal_skill(forecast, obs, output, metrics=None, options=None, **kwargs):
     probs = C.standard_to_terciles(forecast)
     if "year" not in probs.dims:
         raise UsageError("the hindcast has a single issuance; a cross-validated hindcast spans several years")
-    o = C.to_year_axis(obs)
+    o = C.obs_to_year_axis(obs)
     try:
         report = africas2s.skill(probs, o, metrics=metrics, spatial=True, **C.parse_options(options))
     except (ValueError, KeyError, NotImplementedError, RuntimeError, TypeError) as exc:

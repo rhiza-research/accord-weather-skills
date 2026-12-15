@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.2.0"
+_SKILL_VERSION = "0.3.0"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 _TERCILE_METHOD = {"ereg": "gaussian", "logit": "logistic", "smoothed_regression": "parametric"}
@@ -44,8 +44,8 @@ def _labels(hinds):
 @weather_skill(name="seasonal-calibrate", version=_SKILL_VERSION)
 @weather_skill.argument("--hindcast", type=PREDICTOR, action="append", required=True, dest="hindcast",
                         help="Model hindcast Zarr from accord-fetch, already on the obs grid. Repeat for several models.")
-@weather_skill.argument("--obs", type=Dataset("observations"), required=True, dest="obs",
-                        help="Seasonal observations Zarr from accord-fetch (time, lat, lon).")
+@weather_skill.argument("--obs", type=Dataset("spatial"), required=True, dest="obs",
+                        help="Seasonal observations Zarr, one value per year (time axis or year dim).")
 @weather_skill.argument("--forecast", type=PREDICTOR, action="append", dest="forecast",
                         help="The model's real-time forecast (one issuance); one per --hindcast, same order.")
 @weather_skill.argument("--method", choices=["ereg", "logit", "smoothed_regression"], default="ereg",
@@ -74,7 +74,7 @@ def seasonal_calibrate(hindcast, obs, output, forecast=None, method="ereg", cv=N
     for h in hinds:
         if "year" not in h.dims:
             raise UsageError("--hindcast must hold several issuances (an init_time axis), not one forecast")
-    o = C.to_year_axis(obs)
+    o = C.obs_to_year_axis(obs)
     month, season = _season_of(hinds[0], init_month, target)
     fcs = [C.to_year_axis(f) for f in (forecast or [])]
     for f in fcs:

@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py *)
 metadata:
   catalog-group: transforms
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # seasonal-calibrate
@@ -27,7 +27,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py --hindcast A.zarr --hin
 ### Arguments
 
 - `--hindcast`: model hindcast Zarr store from `accord-fetch`, already on the observation grid. Repeat for several models. Required.
-- `--obs`: seasonal observations Zarr store from `accord-fetch`. Required.
+- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: from `accord-fetch`, or built from any observation Zarr as in `seasonal-outlook`. Required.
 - `--forecast`: the model's real-time forecast (one issuance), one per `--hindcast` and in the same order.
 - `--method`: `ereg` (default), `logit`, or `smoothed_regression`.
 - `--cv`: `loyo` returns the leave-year-out cross-validated hindcast instead of a forecast.

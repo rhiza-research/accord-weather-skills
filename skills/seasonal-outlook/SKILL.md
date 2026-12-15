@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Needs network access for the fetches
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py *)
 metadata:
   catalog-group: transforms
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # seasonal-outlook
@@ -16,7 +16,7 @@ Runs the same recipe as the hosted ACCORD service: models and observations in, a
 ## Usage
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py --init YYYY-MM --target MAM --bbox N/W/S/E [--models nmme/ccsm4 --models nmme/cfsv2 ...] [--predictand obs/chirps-v3-monthly] [-v precip|temp] [--hindcast 1993 2016] [--method cca] [--cv-window 5] [--title TEXT] -o FORECAST.zarr -o HINDCAST.zarr -o MAP.png
+uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py --init YYYY-MM --target MAM --bbox N/W/S/E [--models nmme/ccsm4 --models nmme/cfsv2 ...] [--predictand obs/chirps-v3-monthly | --obs OBS.zarr] [-v precip|temp] [--hindcast 1993 2016] [--method cca] [--cv-window 5] [--title TEXT] -o FORECAST.zarr -o HINDCAST.zarr -o MAP.png
 ```
 
 Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast, and the map.
@@ -27,7 +27,8 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 - `--target`: target season as month initials, such as `MAM`, `JJAS`, or `OND`. Required.
 - `--bbox`: bounding box as `N/W/S/E` in decimal degrees. Required.
 - `--models`: acmadDL forecast product ID. Repeat for several models. Default: the six NMME precipitation models (`nmme/ccsm4`, `nmme/cfsv2`, `nmme/geoss2s`, `nmme/cansipsic4`, `nmme/spear`, and `nmme/cesm1`). Keep several, because with one model the pooled probabilities collapse to 0 or 1 except under `cca`.
-- `--predictand`: observation product. Default `obs/chirps-v3-monthly` (rainfall). For temperature, use `obs/era5`.
+- `--predictand`: acmadDL observation product to fetch. Default `obs/chirps-v3-monthly` (rainfall). For temperature, use `obs/era5`. Ignored with `--obs`.
+- `--obs`: seasonal observations Zarr store to use instead of fetching `--predictand`: one value per year, on a `time` axis or a `year` dimension, covering every `--hindcast` year. Any gridded observation source works; see "Observations from other skills" below. The forecast is issued on this grid.
 - `--variable`, `-v`: `precip` (default) or `temp`.
 - `--hindcast`: `FIRST LAST` years. Default `1993 2016`.
 - `--method`: `cca` (default, PyCPT-style), `bcsd`, `qm`, `dqm`, `delta`, `climatology` (a no-skill baseline), or `rank-analog`.
@@ -46,6 +47,19 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 - Skill scores are computed on held-out years. Treat a `score_rpss` below 0 as no skill, below 0.05 as marginal, and below 0.15 as modest.
 - If a model has no issuance for `--init` at the data source, the error names it and lists `--models` flags for the models that do.
 - acmadDL doesn't yet support wrap-around seasons (`DJF`) for the CHIRPS predictand.
+
+### Observations from other skills
+
+Build `--obs` from any gridded observation Zarr, for example CHIRPS or IMERG from `dynamical-fetch`: fetch the season in each hindcast year (one `--start-time`/`--end-time` pair per year), label each day with its year and season, take the seasonal mean per year, then drop the one-entry season dimension.
+
+```bash
+dynamical-fetch --dataset ucsb-chc-chirps-analysis-final --start-time 1993-03-01 --end-time 1993-05-31 ... --start-time 2016-03-01 --end-time 2016-05-31 --bbox 5/34/-5/42 -v precip -o chirps_mam.zarr
+label-group -i chirps_mam.zarr --time year --time MAM -o chirps_mam_labelled.zarr
+summarize-dim -i chirps_mam_labelled.zarr --by year --by month_group --method mean -o chirps_mam_by_year.zarr
+select -i chirps_mam_by_year.zarr --dim month_group --value MAM -o chirps_mam_obs.zarr
+```
+
+`summarize-dim` leaves a season with missing days as NaN, so a gap never shortens the season silently. For IMERG, use `--dataset nasa-imerg-analysis-late` (from 1998).
 
 ### Example
 

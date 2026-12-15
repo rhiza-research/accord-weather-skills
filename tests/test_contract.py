@@ -233,3 +233,22 @@ def test_tercile_probability_carries_no_cell_methods(year_obs):
     attrs = ds["probability"].attrs
     assert "cell_methods" not in attrs
     assert attrs["aggregation_period"] == "3 month" and attrs["target_season"] == "MAM"
+
+
+# --- observations from any source -------------------------------------------
+
+def test_obs_to_year_axis_takes_a_year_dim_or_a_time_axis(year_obs):
+    by_year = year_obs.rename("precipitation_surface").to_dataset()       # summarize-dim --by year layout
+    by_time = C.obs_to_standard(year_obs, product="p", variable="precip", target="MAM")   # accord-fetch layout
+    for ds in (by_year, by_time):
+        da = C.obs_to_year_axis(ds, years=(2003, 2010))
+        assert da.dims == ("year", "lat", "lon") and list(da["year"].values) == list(range(2003, 2011))
+        np.testing.assert_allclose(da.values, year_obs.sel(year=slice(2003, 2010)).values)
+
+
+def test_obs_to_year_axis_names_missing_years_and_refuses_one_field(year_obs):
+    ds = year_obs.sel(year=[2001, 2002, 2004]).to_dataset()
+    with pytest.raises(UsageError, match=r"lack 1 of the years 2001-2004: \[2003\]"):
+        C.obs_to_year_axis(ds, years=(2001, 2004))
+    with pytest.raises(UsageError, match="summarize-dim --by year"):
+        C.obs_to_year_axis(year_obs.isel(year=0, drop=True).to_dataset())

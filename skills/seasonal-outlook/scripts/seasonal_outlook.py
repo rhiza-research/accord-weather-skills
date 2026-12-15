@@ -17,12 +17,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from weather_skills_core import UsageError, weather_skill
+from weather_skills_core import Dataset, UsageError, weather_skill
 
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.2.0"
+_SKILL_VERSION = "0.3.0"
 
 NMME_PRECIP_MODELS = ["nmme/ccsm4", "nmme/cfsv2", "nmme/geoss2s", "nmme/cansipsic4", "nmme/spear", "nmme/cesm1"]
 METHODS = ["cca", "bcsd", "qm", "dqm", "delta", "climatology", "rank-analog"]
@@ -57,7 +57,12 @@ def _models_failure(acmaddl, roster, variable, init, target, region, exc):
 @weather_skill.argument("--models", action="append",
                         help="acmadDL forecast product id; repeat for several. Default: the six NMME precipitation models.")
 @weather_skill.argument("--predictand", default="obs/chirps-v3-monthly",
-                        help="Observation product (default obs/chirps-v3-monthly rainfall; obs/era5 for temperature).")
+                        help="acmadDL observation product to fetch (default obs/chirps-v3-monthly rainfall; obs/era5 for "
+                             "temperature). Ignored with --obs.")
+@weather_skill.argument("--obs", type=Dataset("spatial"), dest="obs",
+                        help="Seasonal observations Zarr to use instead of fetching --predictand: one value per year on "
+                             "a time axis or a year dimension, covering the --hindcast years (e.g. summarize-dim --by "
+                             "year over a CHIRPS or IMERG fetch).")
 @weather_skill.argument("-v", "--variable", choices=["precip", "temp"], default="precip", help="Variable to forecast.")
 @weather_skill.argument("--hindcast", nargs=2, type=int, default=[1993, 2016], metavar=("FIRST", "LAST"),
                         help="Hindcast years, inclusive (default 1993 2016).")
@@ -65,8 +70,8 @@ def _models_failure(acmaddl, roster, variable, init, target, region, exc):
                         help="Downscaling method; cca is the PyCPT-style default, climatology the no-skill baseline.")
 @weather_skill.argument("--cv-window", type=int, default=5, help="Years left out per cross-validation fold (5 matches PyCPT).")
 @weather_skill.argument("--title", help="Map title; default built from the request.")
-def seasonal_outlook(output, init, target, bbox, models=None, predictand="obs/chirps-v3-monthly", variable="precip",
-                     hindcast=(1993, 2016), method="cca", cv_window=5, title=None, **kwargs):
+def seasonal_outlook(output, init, target, bbox, models=None, predictand="obs/chirps-v3-monthly", obs=None,
+                     variable="precip", hindcast=(1993, 2016), method="cca", cv_window=5, title=None, **kwargs):
     """ACMAD's standard seasonal workflow in one call. Three outputs, in this order:
     -o FORECAST.zarr (tercile probabilities for the issuance, with skill scores in attrs)
     -o HINDCAST.zarr (the leave-year-out cross-validated tercile hindcast seasonal-skill scores)
@@ -94,18 +99,22 @@ def seasonal_outlook(output, init, target, bbox, models=None, predictand="obs/ch
         tracks = acmaddl.assemble(roster, variable, init=init, target=target, region=region, verbose=False)
     except Exception as exc:  # noqa: BLE001
         raise UsageError(_models_failure(acmaddl, roster, variable, init, target, region, exc)) from exc
-    try:
-        obs_raw = acmaddl.fetch(predictand, variable, region=region, hindcast=window, target=target,
-                                seasonal="mean", verbose=False, progress=False)
-    except Exception as exc:  # noqa: BLE001
-        raise UsageError(f"fetching the predictand failed: {type(exc).__name__}: {exc}") from exc
-    obs = obs_raw[variable] if hasattr(obs_raw, "data_vars") else obs_raw
+    if obs is not None:
+        observed = C.obs_to_year_axis(obs, years=window)
+        predictand = f"input:{observed.name}"
+    else:
+        try:
+            obs_raw = acmaddl.fetch(predictand, variable, region=region, hindcast=window, target=target,
+                                    seasonal="mean", verbose=False, progress=False)
+        except Exception as exc:  # noqa: BLE001
+            raise UsageError(f"fetching the predictand failed: {type(exc).__name__}: {exc}") from exc
+        observed = obs_raw[variable] if hasattr(obs_raw, "data_vars") else obs_raw
 
     # Forecast-year probabilities: pooled aggregation measures spread across models; under CCA
     # the library derives them from the regression error instead (CPT's Student-t path).
     aggregation = "cpt_per_model" if method == "cca" else "pooled"
     try:
-        result = africas2s.seasonal_mme({variable: tracks}, obs, method=method, cv="loyo",
+        result = africas2s.seasonal_mme({variable: tracks}, observed, method=method, cv="loyo",
                                         cpt_args={"crossvalidation_window": int(cv_window)},
                                         probability_aggregation=aggregation, verbose=False)
     except Exception as exc:  # noqa: BLE001

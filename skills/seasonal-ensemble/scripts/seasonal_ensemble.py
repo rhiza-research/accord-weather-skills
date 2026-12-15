@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.2.0"
+_SKILL_VERSION = "0.3.0"
 
 
 def _label(ds, i):
@@ -28,7 +28,7 @@ def _label(ds, i):
 @weather_skill(name="seasonal-ensemble", version=_SKILL_VERSION)
 @weather_skill.argument("-i", "--input", type=Dataset("any"), action="append", required=True, dest="ds",
                         help="Tercile probability Zarrs to combine (seasonal-downscale/-calibrate/-outlook output). Repeat -i.")
-@weather_skill.argument("--obs", type=Dataset("observations"), dest="obs",
+@weather_skill.argument("--obs", type=Dataset("spatial"), dest="obs",
                         help="Seasonal observations; needed for skill-based weighting and the error-variance diagnostic.")
 @weather_skill.argument("--strategy", choices=["uniform", "skill_weighted", "bma", "drop_worst"], default="uniform",
                         help="How members are weighted (default uniform).")
@@ -65,7 +65,7 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
     # Uniform weights fit nothing, so an ensemble of honest hindcasts is still honest. Skill-based
     # weights are fit on the same years the result would be scored on: label that in-sample.
     cross_validated = all_cv and strategy == "uniform"
-    o = C.to_year_axis(obs) if obs is not None else None
+    o = C.obs_to_year_axis(obs) if obs is not None else None
     if strategy == "bma" or optimize_ensemble:
         raise UsageError("bma and --optimize-ensemble fit on continuous hindcasts, which africas2s.ensemble "
                          "cannot do from tercile files; version 1 offers uniform, skill_weighted and drop_worst")

@@ -76,3 +76,32 @@ def test_outlook_live_kenya_ond(tmp_path, skill):
     run_skill(skill, "--init", "2025-09", "--target", "OND", "--bbox", "5/34/-5/42", "--models", "nmme/ccsm4",
               "--hindcast", "1993", "2016", "--method", "bcsd", "-o", fc, "-o", cv, "-o", png)
     assert open(png, "rb").read(4) == b"\x89PNG"
+
+
+def _year_obs_zarr(tmp_path, year_obs, years=None):
+    """Observations shaped like summarize-dim --by year output: (year, lat, lon), any variable name."""
+    da = year_obs if years is None else year_obs.sel(year=years)
+    path = str(tmp_path / "obs_by_year.zarr")
+    da.rename("precipitation_surface").assign_attrs(units="mm day-1").to_dataset().to_zarr(path, mode="w",
+                                                                                           consolidated=True)
+    return path
+
+
+def test_outlook_uses_obs_zarr_instead_of_fetching(tmp_path, skill, fake_acmaddl, year_obs):
+    fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
+    run_skill(skill, "--init", "2025-02", "--target", "MAM", "--bbox", "5/34/-5/42", "--models", "nmme/ccsm4",
+              "--models", "nmme/cfsv2", "--hindcast", "2001", "2012", "--method", "bcsd", "--cv-window", "1",
+              "--obs", _year_obs_zarr(tmp_path, year_obs), "-o", fc, "-o", cv, "-o", png)
+    assert not any(call["product"].startswith("obs/") for call in fake_acmaddl["fetch"])
+    f = xr.open_zarr(fc, consolidated=True)
+    assert C.is_tercile_file(f) and f.attrs["predictand"] == "input:precipitation_surface"
+    assert xr.open_zarr(cv, consolidated=True).sizes["init_time"] == 12
+
+
+def test_outlook_obs_must_cover_the_hindcast_years(tmp_path, skill, fake_acmaddl, year_obs, capsys):
+    fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
+    run_expecting_usage_error(
+        capsys, skill, "--init", "2025-02", "--target", "MAM", "--bbox", "5/34/-5/42", "--models", "nmme/ccsm4",
+        "--hindcast", "2001", "2012", "--method", "bcsd", "--obs",
+        _year_obs_zarr(tmp_path, year_obs, years=list(range(2001, 2011))), "-o", fc, "-o", cv, "-o", png,
+        match=r"lack 2 of the years 2001-2012: \[2011, 2012\]")
