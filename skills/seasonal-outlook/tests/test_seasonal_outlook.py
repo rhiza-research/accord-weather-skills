@@ -82,8 +82,9 @@ def _year_obs_zarr(tmp_path, year_obs, years=None):
     """Observations shaped like summarize-dim --by year output: (year, lat, lon), any variable name."""
     da = year_obs if years is None else year_obs.sel(year=years)
     path = str(tmp_path / "obs_by_year.zarr")
-    da.rename("precipitation_surface").assign_attrs(units="mm day-1").to_dataset().to_zarr(path, mode="w",
-                                                                                           consolidated=True)
+    ds = da.rename("precipitation_surface").assign_attrs(units="mm day-1").to_dataset()
+    ds.attrs.update(dataset_id="some-observation-analysis", license="CC-BY-4.0")
+    ds.to_zarr(path, mode="w", consolidated=True)
     return path
 
 
@@ -95,7 +96,10 @@ def test_outlook_uses_obs_zarr_instead_of_fetching(tmp_path, skill, fake_acmaddl
     assert not any(call["product"].startswith("obs/") for call in fake_acmaddl["fetch"])
     f = xr.open_zarr(fc, consolidated=True)
     assert C.is_tercile_file(f) and f.attrs["predictand"] == "input:precipitation_surface"
-    assert xr.open_zarr(cv, consolidated=True).sizes["init_time"] == 12
+    c = xr.open_zarr(cv, consolidated=True)
+    assert c.sizes["init_time"] == 12
+    for ds in (f, c):                                   # the observations' own description does not carry over
+        assert ds.attrs.get("dataset_id") is None and ds.attrs.get("license") is None
 
 
 def test_outlook_obs_must_cover_the_hindcast_years(tmp_path, skill, fake_acmaddl, year_obs, capsys):

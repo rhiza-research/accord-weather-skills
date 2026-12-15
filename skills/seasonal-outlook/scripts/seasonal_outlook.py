@@ -145,6 +145,11 @@ def seasonal_outlook(output, init, target, bbox, models=None, predictand="obs/ch
     png = Path(outputs[2])
     plt.gcf().savefig(png, dpi=150, bbox_inches="tight")
     plt.close("all")
+    if obs is not None:
+        # The decorator lays the --obs file's attrs under ours: the outlook is not that observation dataset.
+        for ds in (forecast, cv):
+            for key in obs.attrs:
+                ds.attrs.setdefault(key, None)
     return [C.stamp_versions(forecast), C.stamp_versions(cv), png]
 
 
