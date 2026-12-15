@@ -109,3 +109,24 @@ def test_outlook_obs_must_cover_the_hindcast_years(tmp_path, skill, fake_acmaddl
         "--hindcast", "2001", "2012", "--method", "bcsd", "--obs",
         _year_obs_zarr(tmp_path, year_obs, years=list(range(2001, 2011))), "-o", fc, "-o", cv, "-o", png,
         match=r"lack 2 of the years 2001-2012: \[2011, 2012\]")
+
+
+def test_outlook_runs_cca_on_model_files_without_fetching(tmp_path, skill, inputs, fake_acmaddl):
+    fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
+    calls_before = len(fake_acmaddl["assemble"]) + len(fake_acmaddl["fetch"])
+    run_skill(skill, "--init", "2025-02", "--target", "MAM", "--model-hindcast", inputs["hind"],
+              "--model-forecast", inputs["fc"], "--obs", inputs["obs"], "--hindcast", "2001", "2012",
+              "--method", "cca", "--cv-window", "1", "-o", fc, "-o", cv, "-o", png)
+    assert len(fake_acmaddl["assemble"]) + len(fake_acmaddl["fetch"]) == calls_before
+    f = xr.open_zarr(fc, consolidated=True)
+    assert C.is_tercile_file(f) and f.attrs["method"] == "cca" and f.attrs["models"] == ["ccsm4"]
+    assert f.attrs["bbox"] is None and np.isfinite(f.attrs["score_rpss"])
+    assert xr.open_zarr(cv, consolidated=True).sizes["init_time"] == 12
+
+
+def test_outlook_takes_models_or_model_files_not_both(tmp_path, skill, inputs, fake_acmaddl, capsys):
+    fc, cv, png = (str(tmp_path / n) for n in ("fc.zarr", "cv.zarr", "map.png"))
+    run_expecting_usage_error(
+        capsys, skill, "--init", "2025-02", "--target", "MAM", "--models", "nmme/ccsm4",
+        "--model-hindcast", inputs["hind"], "--model-forecast", inputs["fc"], "--obs", inputs["obs"],
+        "-o", fc, "-o", cv, "-o", png, match="not both")
