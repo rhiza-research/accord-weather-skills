@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_skill.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # seasonal-skill

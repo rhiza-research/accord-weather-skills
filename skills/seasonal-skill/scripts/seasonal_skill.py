@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 
 @weather_skill(name="seasonal-skill", version=_SKILL_VERSION)
@@ -37,7 +37,7 @@ def seasonal_skill(forecast, obs, output, metrics=None, options=None, **kwargs):
     import africas2s
 
     if not C.is_tercile_file(forecast):
-        raise UsageError("version 1 scores tercile hindcasts (prob_below/prob_normal/prob_above); "
+        raise UsageError("version 1 scores tercile hindcasts (a probability variable on a tercile dimension); "
                          f"the input has {list(forecast.data_vars)}")
     C.require_cross_validated(forecast, skill_name="seasonal-skill")
     from africas2s.skill import PRESETS
@@ -47,7 +47,7 @@ def seasonal_skill(forecast, obs, output, metrics=None, options=None, **kwargs):
         names = PRESETS.get(m)
         expanded.extend(names if isinstance(names, (list, tuple)) else [m])
     metrics = expanded
-    probs = C.variables_to_terciles(forecast)
+    probs = C.standard_to_terciles(forecast)
     if "year" not in probs.dims:
         raise UsageError("the hindcast has a single issuance; a cross-validated hindcast spans several years")
     o = C.to_year_axis(obs)

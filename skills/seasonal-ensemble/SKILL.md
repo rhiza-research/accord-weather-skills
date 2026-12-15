@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_ensemble.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # seasonal-ensemble
@@ -21,7 +21,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_ensemble.py -i A.zarr -i B.zarr [-i 
 
 ### Arguments
 
-- `--input`, `-i`: tercile probability Zarr store (`prob_below`, `prob_normal`, `prob_above`). Repeat for each member. All members must share one grid and one time layout. Required.
+- `--input`, `-i`: tercile probability Zarr store (a `probability` variable on a `tercile` dimension). Repeat for each member. All members must share one grid and one time layout. Required.
 - `--obs`: seasonal observations Zarr store from `accord-fetch`. Needed for `skill_weighted` and `drop_worst`, which score each member with `africas2s.skill`. Every member must then be a cross-validated hindcast.
 - `--strategy`: `uniform` (default), `skill_weighted`, or `drop_worst`. `bma` is rejected in this version because it fits on continuous hindcasts.
 - `--optimize-ensemble`: rejected in this version, because the library optimizes on continuous hindcasts only.
@@ -31,7 +31,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_ensemble.py -i A.zarr -i B.zarr [-i 
 
 ### Output
 
-- `prob_below`, `prob_normal`, and `prob_above` (`units = "1"`) in the inputs' time layout. Attributes: `method: ensemble:<strategy>`, `weights`, `weights_fit` (`none` for uniform, `in_sample` otherwise), `member_names`, `member_scores`, `primary_metric`, `effective_n`, `gate_passed`, `members_cross_validated`, `models` (the union of the members'), and `cross_validated`, which is true only for a uniform ensemble whose every input was a cross-validated hindcast. With `--obs`, such an ensemble also carries its own `score_<metric>` with `score_source: ensemble`. A member's scores are never passed through.
+- `probability` (`units = "1"`) on a `tercile` dimension, in the inputs' time layout. Attributes: `method: ensemble:<strategy>`, `weights`, `weights_fit` (`none` for uniform, `in_sample` otherwise), `member_names`, `member_scores`, `primary_metric`, `effective_n`, `gate_passed`, `members_cross_validated`, `models` (the union of the members'), and `cross_validated`, which is true only for a uniform ensemble whose every input was a cross-validated hindcast. With `--obs`, such an ensemble also carries its own `score_<metric>` with `score_source: ensemble`. A member's scores are never passed through.
 
 ### Notes
 

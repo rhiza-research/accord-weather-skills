@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 _TERCILE_METHOD = {"ereg": "gaussian", "logit": "logistic", "smoothed_regression": "parametric"}
@@ -95,9 +95,9 @@ def seasonal_calibrate(hindcast, obs, output, forecast=None, method="ereg", cv=N
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     years = (int(min(int(h["year"].min()) for h in hinds)), int(max(int(h["year"].max()) for h in hinds)))
     if output_type == "tercile":
-        out = C.terciles_to_variables(result, init_month=month, target=season, cross_validated=bool(cv),
-                                      method=method, tercile_method=_TERCILE_METHOD.get(method),
-                                      cv_window=cv_window if cv else None, hindcast_years=years, forecast_year=year)
+        out = C.terciles_to_standard(result, init_month=month, target=season, cross_validated=bool(cv),
+                                     method=method, tercile_method=_TERCILE_METHOD.get(method),
+                                     cv_window=cv_window if cv else None, hindcast_years=years, forecast_year=year)
     else:
         out = C.predictor_to_standard(result, product=f"africas2s:calibrate-{method}", variable=o.name,
                                       init_month=month, target=season, forecast_year=year)

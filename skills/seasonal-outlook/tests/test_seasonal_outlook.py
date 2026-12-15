@@ -20,7 +20,7 @@ def test_outlook_writes_forecast_cv_hindcast_and_map(tmp_path, skill, fake_acmad
               "--models", "nmme/cfsv2", "--hindcast", "2001", "2012", "--method", "bcsd", "--cv-window", "1",
               "-o", fc, "-o", cv, "-o", png)
     f = xr.open_zarr(fc, consolidated=True)
-    assert set(f.data_vars) == set(C.PROB_VARS) and f.attrs["cross_validated"] is False
+    assert list(f.data_vars) == ["probability"] and C.is_tercile_file(f) and f.attrs["cross_validated"] is False
     assert "init_time" not in f.dims and str(f["time"].values)[:10] == "2025-02-01"
     assert np.isfinite(f.attrs["score_rpss"]) and f.attrs["models"] == ["nmme/ccsm4", "nmme/cfsv2"]
     assert f.attrs["method"] == "bcsd" and list(f.attrs["hindcast_years"]) == [2001, 2012]

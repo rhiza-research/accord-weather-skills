@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # seasonal-calibrate
@@ -40,7 +40,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py --hindcast A.zarr --hin
 
 ### Output
 
-- Tercile: `prob_below`, `prob_normal`, and `prob_above`, each with `units = "1"`. A forecast is one issuance (scalar `time` plus `step`), and a `--cv loyo` hindcast has one `init_time` per year. Attributes: `cross_validated` (true only with `--cv`), `method`, `tercile_method`, `cv_window`, and `hindcast_years`.
+- Tercile: `probability` (`units = "1"`) on a `tercile` dimension (upper bounds `1/3`, `2/3`, `1`; `tercile_label` below, normal, above). A forecast is one issuance (scalar `time` plus `step`), and a `--cv loyo` hindcast has one `init_time` per year. Attributes: `cross_validated` (true only with `--cv`), `method`, `tercile_method`, `cv_window`, and `hindcast_years`.
 - Deterministic: one variable named after the observations.
 
 ### Notes

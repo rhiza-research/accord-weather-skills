@@ -22,7 +22,7 @@ from weather_skills_core import UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 NMME_PRECIP_MODELS = ["nmme/ccsm4", "nmme/cfsv2", "nmme/geoss2s", "nmme/cansipsic4", "nmme/spear", "nmme/cesm1"]
 METHODS = ["cca", "bcsd", "qm", "dqm", "delta", "climatology", "rank-analog"]
@@ -116,18 +116,18 @@ def seasonal_outlook(output, init, target, bbox, models=None, predictand="obs/ch
     tercile_method = result.metadata.get("tercile_method")
     request = dict(models=list(models), predictand=str(predictand), variable=str(variable), init=str(init),
                    target=str(target), bbox=[float(x) for x in bbox])
-    forecast = C.terciles_to_variables(result.tercile_forecast, init_month=month, target=target, cross_validated=False,
-                                       method=method, tercile_method=tercile_method, hindcast_years=window,
-                                       forecast_year=year)
+    forecast = C.terciles_to_standard(result.tercile_forecast, init_month=month, target=target, cross_validated=False,
+                                      method=method, tercile_method=tercile_method, hindcast_years=window,
+                                      forecast_year=year)
     forecast.attrs.update(request)
     for key, value in result.skill_report.scores.items():
         try:
             forecast.attrs[f"score_{key}"] = float(value)
         except (TypeError, ValueError):
             continue
-    cv = C.terciles_to_variables(result.tercile_cv, init_month=month, target=target, cross_validated=True,
-                                 method=method, tercile_method=tercile_method, cv_window=int(cv_window),
-                                 hindcast_years=window)
+    cv = C.terciles_to_standard(result.tercile_cv, init_month=month, target=target, cross_validated=True,
+                                method=method, tercile_method=tercile_method, cv_window=int(cv_window),
+                                hindcast_years=window)
     cv.attrs.update(request)
 
     map_title = title or f"{target} {year} {variable} outlook ({method}, {len(models)} model{'s' if len(models) != 1 else ''})"

@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_downscale.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # seasonal-downscale
@@ -32,7 +32,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_downscale.py --hindcast HIND.zarr --
 
 ### Output
 
-- Tercile: variables `prob_below`, `prob_normal`, and `prob_above` (`units = "1"`, summing to 1 per valid cell) on the observation grid, for one issuance (scalar `time` plus `step`). Attributes: `cross_validated: false`, `method`, `tercile_method: counting`, and `hindcast_years`.
+- Tercile: `probability` (`units = "1"`, summing to 1 over `tercile` in each valid cell) on a `tercile` dimension (upper bounds `1/3`, `2/3`, `1`; `tercile_label` below, normal, above) on the observation grid, for one issuance (scalar `time` plus `step`). Attributes: `cross_validated: false`, `method`, `tercile_method: counting`, and `hindcast_years`.
 - Continuous: one variable named after the observations, with dimensions `(step, member, lat, lon)`, in the observations' units.
 
 ### Notes

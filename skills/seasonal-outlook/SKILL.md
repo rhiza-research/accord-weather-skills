@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Needs network access for the fetches
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # seasonal-outlook
@@ -37,8 +37,8 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 
 ### Output
 
-- Forecast Zarr store: `prob_below`, `prob_normal`, and `prob_above` for the issuance, with `cross_validated: false`. Attributes: `score_rpss` and the other domain-mean skill scores of the cross-validated hindcast, `models`, `predictand`, `method`, `tercile_method`, and `hindcast_years`.
-- Hindcast Zarr store: the same three variables with one `init_time` per hindcast year, `cross_validated: true`, and `cv_window`. This is the file that `seasonal-skill` scores and `seasonal-ensemble` weights.
+- Forecast Zarr store: `probability` (`units = "1"`) on a `tercile` dimension (upper bounds `1/3`, `2/3`, `1`; `tercile_label` below, normal, above) for the issuance, with `cross_validated: false`. Attributes: `score_rpss` and the other domain-mean skill scores of the cross-validated hindcast, `models`, `predictand`, `method`, `tercile_method`, and `hindcast_years`.
+- Hindcast Zarr store: the same variable with one `init_time` per hindcast year, `cross_validated: true`, and `cv_window`. This is the file that `seasonal-skill` scores and `seasonal-ensemble` weights.
 - Map PNG: the dominant-tercile map with provenance embedded.
 
 ### Notes

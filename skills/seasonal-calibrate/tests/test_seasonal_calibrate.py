@@ -15,7 +15,7 @@ def skill():
 
 
 def _sums_to_one(ds):
-    total = sum(ds[v] for v in C.PROB_VARS).values
+    total = ds["probability"].sum("tercile", skipna=False).values
     np.testing.assert_allclose(total[np.isfinite(total)], 1.0, atol=1e-6)
 
 
@@ -23,7 +23,7 @@ def test_calibrate_cv_writes_a_cross_validated_hindcast(tmp_path, skill, inputs)
     out = tmp_path / "c.zarr"
     run_skill(skill, "--hindcast", inputs["hind"], "--obs", inputs["obs"], "--cv", "loyo", "-o", str(out))
     ds = xr.open_zarr(out, consolidated=True)
-    assert set(ds.data_vars) == set(C.PROB_VARS)
+    assert C.is_tercile_file(ds)
     assert ds.attrs["cross_validated"] is True and ds.attrs["cv_window"] == 1 and ds.attrs["method"] == "ereg"
     assert ds.sizes["init_time"] == 12 and list(ds.attrs["hindcast_years"]) == [2001, 2012]
     _sums_to_one(ds)
@@ -45,7 +45,7 @@ def test_calibrate_two_models_averages(tmp_path, skill, inputs):
     run_skill(skill, "--hindcast", inputs["hind"], "--hindcast", inputs["hind"], "--obs", inputs["obs"],
               "--forecast", inputs["fc"], "--forecast", inputs["fc"], "--forecast-year", "2025", "-o", str(out))
     ds = xr.open_zarr(out, consolidated=True)
-    assert set(ds.data_vars) == set(C.PROB_VARS) and "init_time" not in ds.dims
+    assert C.is_tercile_file(ds) and "init_time" not in ds.dims
     _sums_to_one(ds)
 
 

@@ -21,7 +21,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 STYLES = ["acmad", "icpac", "icpac-onset", "icpac-temperature", "noaa-cpc"]
 
@@ -44,9 +44,9 @@ def plot_terciles(ds, output, title=None, variable_kind="precip", style=None, sm
     import africas2s
 
     if not C.is_tercile_file(ds):
-        raise UsageError("plot-terciles draws tercile probability files (prob_below/prob_normal/prob_above); "
+        raise UsageError("plot-terciles draws tercile probability files (a probability variable on a tercile dimension); "
                          f"the input has {list(ds.data_vars)}")
-    probs = C.variables_to_terciles(ds)
+    probs = C.standard_to_terciles(ds)
     if "year" in probs.dims:
         raise UsageError("one issuance per map: this file has an init_time axis (a hindcast); select one init_time first")
     style_obj = africas2s.TercileStyle.named(style) if style else None

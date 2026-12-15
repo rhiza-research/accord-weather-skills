@@ -106,16 +106,20 @@ def test_to_year_axis_round_trips_observations(year_obs):
 
 def test_terciles_round_trip_cv_hindcast(year_obs):
     probs = tercile_cv(year_obs)                                        # (year, tercile, lat, lon)
-    ds = C.terciles_to_variables(probs, init_month=2, target="MAM", cross_validated=True, method="ereg",
-                                 tercile_method="gaussian", cv_window=1, hindcast_years=(2001, 2012))
-    assert set(ds.data_vars) == set(C.PROB_VARS) and C.is_tercile_file(ds)
-    assert dict(ds["prob_above"].sizes) == {"init_time": 12, "lead_time": 1, "lat": 3, "lon": 3}
-    assert ds["prob_above"].attrs["units"] == "1"
-    total = sum(ds[v] for v in C.PROB_VARS)
+    ds = C.terciles_to_standard(probs, init_month=2, target="MAM", cross_validated=True, method="ereg",
+                                tercile_method="gaussian", cv_window=1, hindcast_years=(2001, 2012))
+    assert list(ds.data_vars) == ["probability"] and C.is_tercile_file(ds)
+    p = ds["probability"]
+    assert p.dims == ("init_time", "lead_time", "tercile", "lat", "lon")
+    assert dict(p.sizes) == {"init_time": 12, "lead_time": 1, "tercile": 3, "lat": 3, "lon": 3}
+    np.testing.assert_allclose(p["tercile"].values, [1 / 3, 2 / 3, 1.0])
+    assert list(p["tercile_label"].values) == ["below", "normal", "above"]
+    assert p.attrs["units"] == "1"
+    total = p.sum("tercile", skipna=False)
     np.testing.assert_allclose(total.values[np.isfinite(total.values)], 1.0, atol=1e-9)
     assert ds.attrs["cross_validated"] is True and ds.attrs["method"] == "ereg" and ds.attrs["cv_window"] == 1
     assert list(ds.attrs["hindcast_years"]) == [2001, 2012]
-    back = C.variables_to_terciles(ds)
+    back = C.standard_to_terciles(ds)
     assert back.dims == ("year", "tercile", "lat", "lon") and list(back["tercile"].values) == [0, 1, 2]
     np.testing.assert_allclose(back.values, probs.transpose("year", "tercile", "lat", "lon").values)
     assert back.attrs["units"] == "1" and back.attrs["cross_validated"] is True and back.attrs["method"] == "ereg"
@@ -124,23 +128,24 @@ def test_terciles_round_trip_cv_hindcast(year_obs):
 def test_terciles_round_trip_forecast_and_nan_cells(year_obs):
     probs = tercile_cv(year_obs).isel(year=-1, drop=True).copy()        # (tercile, lat, lon)
     probs[:, 0, 0] = np.nan                                             # a masked cell
-    ds = C.terciles_to_variables(probs, init_month=2, target="MAM", cross_validated=False, method="bcsd",
-                                 tercile_method="counting", forecast_year=2025)
+    ds = C.terciles_to_standard(probs, init_month=2, target="MAM", cross_validated=False, method="bcsd",
+                                tercile_method="counting", forecast_year=2025)
     assert "init_time" not in ds.dims and str(ds["time"].values)[:10] == "2025-02-01"   # one issuance: scalar time + step
     assert ds.attrs["cross_validated"] is False and ds.attrs["cv_window"] == 0 and ds.attrs["tercile_method"] == "counting"
-    assert np.isnan(ds["prob_below"].values[0, 0, 0])
-    back = C.variables_to_terciles(ds)
+    assert np.isnan(ds["probability"].sel(tercile=1 / 3).values[..., 0, 0]).all()
+    back = C.standard_to_terciles(ds)
     assert back.dims == ("tercile", "lat", "lon") and back.attrs["forecast_year"] == 2025
     assert np.isnan(back.values[:, 0, 0]).all()
     np.testing.assert_allclose(back.values[:, 1:, :], probs.values[:, 1:, :])
 
 
 def test_require_cross_validated_names_the_honest_sources(year_obs):
-    ds = C.terciles_to_variables(tercile_cv(year_obs).isel(year=-1, drop=True), init_month=2, target="MAM",
-                                 cross_validated=False, method="bcsd", forecast_year=2025)
+    ds = C.terciles_to_standard(tercile_cv(year_obs).isel(year=-1, drop=True), init_month=2, target="MAM",
+                                cross_validated=False, method="bcsd", forecast_year=2025)
     with pytest.raises(UsageError, match="seasonal-skill.*seasonal-calibrate --cv loyo or seasonal-outlook"):
         C.require_cross_validated(ds, skill_name="seasonal-skill")
-    assert not C.is_tercile_file(ds.drop_vars("prob_normal"))
+    assert not C.is_tercile_file(ds.isel(tercile=[0, 2]))
+    assert not C.is_tercile_file(ds.rename({"probability": "precip"}))
 
 
 # --- skill fields and version stamps ----------------------------------------
@@ -156,7 +161,7 @@ def test_skill_to_standard(year_obs):
 
 def test_stamp_versions(year_obs):
     ds = C.stamp_versions(year_obs.to_dataset())
-    assert ds.attrs["acmaddl_version"] and ds.attrs["africas2s_version"] and ds.attrs["accord_contract_version"] == "1"
+    assert ds.attrs["acmaddl_version"] and ds.attrs["africas2s_version"] and ds.attrs["accord_contract_version"] == "2"
 
 
 def test_to_year_axis_dequantifies_and_loads_decorator_style_inputs(year_hindcast):
@@ -223,9 +228,8 @@ def test_predictor_to_standard_labels_a_seasonal_total_as_a_sum(year_hindcast):
     assert v.attrs["aggregation_period"] == "3 month"
 
 
-def test_tercile_variables_carry_no_cell_methods(year_obs):
-    ds = C.terciles_to_variables(tercile_cv(year_obs), init_month=2, target="MAM", cross_validated=True, method="ereg")
-    for name in C.PROB_VARS:
-        assert "cell_methods" not in ds[name].attrs, name
-        assert ds[name].attrs["aggregation_period"] == "3 month"
-        assert ds[name].attrs["target_season"] == "MAM"
+def test_tercile_probability_carries_no_cell_methods(year_obs):
+    ds = C.terciles_to_standard(tercile_cv(year_obs), init_month=2, target="MAM", cross_validated=True, method="ereg")
+    attrs = ds["probability"].attrs
+    assert "cell_methods" not in attrs
+    assert attrs["aggregation_period"] == "3 month" and attrs["target_season"] == "MAM"

@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 
@@ -79,9 +79,9 @@ def seasonal_downscale(hindcast, obs, output, forecast=None, method="bcsd", outp
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     years = (int(hind["year"].min()), int(hind["year"].max()))
     if output_type == "tercile":
-        out = C.terciles_to_variables(result, init_month=month, target=season, cross_validated=False,
-                                      method=method, tercile_method="counting", hindcast_years=years,
-                                      forecast_year=year)
+        out = C.terciles_to_standard(result, init_month=month, target=season, cross_validated=False,
+                                     method=method, tercile_method="counting", hindcast_years=years,
+                                     forecast_year=year)
     else:
         if result.attrs.get("units") is None and o.attrs.get("units") is not None:
             result = result.assign_attrs(units=o.attrs["units"])      # downscaled onto the predictand: its units

@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 
 def _label(ds, i):
@@ -49,12 +49,12 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
     inputs = list(ds) if isinstance(ds, (list, tuple)) else [ds]
     for d in inputs:
         if not C.is_tercile_file(d):
-            raise UsageError("version 1 combines tercile probability files (prob_below/prob_normal/prob_above); "
+            raise UsageError("version 1 combines tercile probability files (a probability variable on a tercile dimension); "
                              f"an input has {list(d.data_vars)}")
     forecasts = []
     names = []
     for i, d in enumerate(inputs):
-        probs = C.variables_to_terciles(d)
+        probs = C.standard_to_terciles(d)
         name = _label(d, i)
         name = name if name not in names else f"{name}_{i + 1}"
         probs.name = name
@@ -88,10 +88,10 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     first = forecasts[0]
     years = inputs[0].attrs.get("hindcast_years") or None
-    out = C.terciles_to_variables(res.forecast, init_month=int(first.attrs["init_month"]), target=first.attrs["target_season"],
-                                  cross_validated=cross_validated, method=f"ensemble:{strategy}",
-                                  tercile_method="combined", hindcast_years=tuple(years) if years else None,
-                                  forecast_year=first.attrs.get("forecast_year"))
+    out = C.terciles_to_standard(res.forecast, init_month=int(first.attrs["init_month"]), target=first.attrs["target_season"],
+                                 cross_validated=cross_validated, method=f"ensemble:{strategy}",
+                                 tercile_method="combined", hindcast_years=tuple(years) if years else None,
+                                 forecast_year=first.attrs.get("forecast_year"))
     out.attrs.update(weights=[float(w) for w in res.weights], member_names=[str(n) for n in res.member_names],
                      effective_n=float(res.effective_n), gate_passed=bool(res.gate_passed),
                      members_cross_validated=[bool(d.attrs.get("cross_validated") is True) for d in inputs],

@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Needs matplotlib and cartopy, which 
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/plot_terciles.py *)
 metadata:
   catalog-group: figure
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # plot-terciles

@@ -15,12 +15,12 @@ import numpy as np
 import xarray as xr
 from weather_skills_core import UsageError
 
-CONTRACT_VERSION = "1"
+CONTRACT_VERSION = "2"
 
-
-
-
-PROB_VARS = ("prob_below", "prob_normal", "prob_above")
+PROB_VAR = "probability"
+# Upper bound of each tercile as a climatological quantile, ordered below, normal, above.
+TERCILE_BOUNDS = (1 / 3, 2 / 3, 1.0)
+TERCILE_LABELS = ("below", "normal", "above")
 HONEST_SOURCES = "seasonal-calibrate --cv loyo or seasonal-outlook"
 _REFERENCE_YEAR = 2001          # non-leap: lead days are nominal, target_season is authoritative
 _UNIT_SPELLINGS = {"mm/day": "mm day-1", "mm/month": "mm month-1", "mm/hour": "mm hour-1",
@@ -148,7 +148,7 @@ def obs_to_standard(da, *, product, variable, target):
 
 
 def _pick_variable(ds, variable):
-    names = [v for v in ds.data_vars if v not in PROB_VARS]
+    names = [v for v in ds.data_vars if v != PROB_VAR]
     if variable is not None:
         if variable not in ds.data_vars:
             raise UsageError(f"no variable {variable!r} in the input; it has {list(ds.data_vars)}")
@@ -208,38 +208,39 @@ def to_year_axis(ds, variable=None):
     return da
 
 
-# --- tercile probabilities: a tercile dim <-> three variables ---------------
-
-_LONG_NAMES = {"prob_below": "probability of below-normal", "prob_normal": "probability of near-normal",
-               "prob_above": "probability of above-normal"}
-
+# --- tercile probabilities: ACCORD's tercile dim <-> the standard tercile dim --
 
 def is_tercile_file(ds):
-    return all(v in ds.data_vars for v in PROB_VARS)
+    return PROB_VAR in ds.data_vars and ds[PROB_VAR].sizes.get("tercile") == 3
 
 
-def terciles_to_variables(probs, *, init_month, target, cross_validated, method, tercile_method=None,
-                          cv_window=None, hindcast_years=None, forecast_year=None):
-    """``(year, tercile, lat, lon)`` or ``(tercile, lat, lon)`` → ``prob_below``/``prob_normal``/``prob_above``.
+def terciles_to_standard(probs, *, init_month, target, cross_validated, method, tercile_method=None,
+                         cv_window=None, hindcast_years=None, forecast_year=None):
+    """``(year, tercile, lat, lon)`` or ``(tercile, lat, lon)`` → one ``probability`` variable on a ``tercile`` dim.
 
-    Each variable is ``units="1"``; the dataset says how the probabilities were made and
-    whether they are cross-validated, which is what ``seasonal-skill`` checks.
+    ``tercile`` holds each category's upper bound as a climatological quantile (1/3, 2/3, 1),
+    with ``tercile_label`` below/normal/above; the probabilities sum to 1 per cell. The
+    dataset says how they were made and whether they are cross-validated, which is what
+    ``seasonal-skill`` checks.
     """
     if "tercile" not in probs.dims:
         raise UsageError("expected a tercile dimension (below/normal/above)")
     if probs.sizes["tercile"] != 3:
         raise UsageError(f"expected 3 terciles, got {probs.sizes['tercile']}")
     kept = {k: v for k, v in probs.attrs.items() if k not in ("units", "long_name", "standard_name")}
-    parts = []
-    for k, name in enumerate(PROB_VARS):
-        slab = probs.isel(tercile=k, drop=True).rename(name)
-        slab.attrs = {**kept, "units": "1"}      # their classifier reads "prob_*" as a precip kind and wants units
-        part = predictor_to_standard(slab, product=f"africas2s:{method}", variable=name, init_month=init_month,
+    slabs = []
+    for k in range(3):
+        slab = probs.isel(tercile=k, drop=True).rename(PROB_VAR)
+        slab.attrs = {**kept, "units": "1"}      # acmadDL's classifier wants units on every field
+        part = predictor_to_standard(slab, product=f"africas2s:{method}", variable=PROB_VAR, init_month=init_month,
                                      target=target, forecast_year=forecast_year)
-        part[name].attrs["units"] = "1"
-        part[name].attrs["long_name"] = _LONG_NAMES[name]
-        parts.append(part)
-    ds = xr.merge(parts, compat="override", combine_attrs="override")
+        slabs.append(part[PROB_VAR])
+    da = xr.concat(slabs, dim=xr.DataArray(list(TERCILE_BOUNDS), dims="tercile"), combine_attrs="override")
+    da = da.assign_coords(tercile_label=("tercile", list(TERCILE_LABELS)))
+    da = da.transpose("init_time", "lead_time", "step", ..., "tercile", "lat", "lon", missing_dims="ignore")
+    da["tercile"].attrs = {"long_name": "upper bound of the tercile as a climatological quantile", "units": "1"}
+    da.attrs.update(units="1", long_name="tercile probability")
+    ds = da.to_dataset(name=PROB_VAR)
     ds.attrs = {
         "weather_skills_source": f"africas2s:{method}",
         "cross_validated": bool(cross_validated),
@@ -251,16 +252,16 @@ def terciles_to_variables(probs, *, init_month, target, cross_validated, method,
     return ds
 
 
-def variables_to_terciles(ds):
-    """The inverse of :func:`terciles_to_variables`: back to a ``tercile`` dimension.
+def standard_to_terciles(ds):
+    """The inverse of :func:`terciles_to_standard`: back to ACCORD's ``tercile`` dimension.
 
     ``(year, tercile, lat, lon)`` for a cross-validated hindcast; ``(tercile, lat, lon)``
     with ``attrs["forecast_year"]`` for one issuance.
     """
     if not is_tercile_file(ds):
-        raise UsageError(f"not a tercile probability file: it needs the variables {list(PROB_VARS)}; "
-                         f"it has {list(ds.data_vars)}")
-    slabs = [to_year_axis(ds, variable=name) for name in PROB_VARS]
+        raise UsageError(f"not a tercile probability file: it needs a variable {PROB_VAR!r} with a 3-long "
+                         f"tercile dimension; it has {list(ds.data_vars)}")
+    slabs = [to_year_axis(ds.isel(tercile=k, drop=True), variable=PROB_VAR) for k in range(3)]
     first = slabs[0]
     out = xr.concat([s.drop_attrs() if hasattr(s, "drop_attrs") else s for s in slabs], dim="tercile")
     out = out.assign_coords(tercile=[0, 1, 2])
