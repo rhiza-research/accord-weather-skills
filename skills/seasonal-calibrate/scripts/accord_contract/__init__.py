@@ -46,6 +46,12 @@ def season_months(target):
     return months
 
 
+def init_year_offset(init_month, target):
+    """1 when ``target`` starts in the calendar year after an issuance in ``init_month``
+    (MAM from a December issuance), else 0."""
+    return int(season_months(target)[0] < int(init_month))
+
+
 def season_lead_days(init_month, target):
     """Days from the first of ``init_month`` to the first day of ``target``'s first month.
 
@@ -208,23 +214,29 @@ def to_year_axis(ds, variable=None):
     return da
 
 
-def obs_to_year_axis(ds, variable=None, years=None):
-    """Seasonal observations → ``(year, lat, lon)``.
+def obs_to_year_axis(ds, variable=None, years=None, init_month=None, target=None):
+    """Seasonal observations → ``(year, lat, lon)``, labelled by the issuance year the models carry.
 
     Takes one value per year on a ``time`` axis (accord-fetch) or a ``year`` dim
-    (``summarize-dim --by year`` over any observation Zarr). With ``years=(first, last)``,
-    keeps those years and names any that are missing.
+    (``summarize-dim --by year`` over any observation Zarr), labelled by the season's own
+    year. With ``init_month`` and ``target``, a season that starts in the calendar year
+    after the issuance (MAM from December) is relabelled by the issuance year, so MAM 1994
+    pairs with the December 1993 hindcast. With ``years=(first, last)`` (issuance years),
+    keeps those years and names any missing seasons by their own year.
     """
     da = to_year_axis(ds, variable)
     if "year" not in da.dims:
         raise UsageError("observations need one seasonal value per year, on a time axis or a year dimension, over "
                          "several years: aggregate daily or monthly observations with label-group --time year, then "
                          "summarize-dim --by year")
+    offset = init_year_offset(init_month, target) if init_month is not None and target is not None else 0
+    da = da.assign_coords(year=da["year"].values - offset)
     if years is not None:
         first, last = int(years[0]), int(years[1])
         missing = sorted(set(range(first, last + 1)) - set(da["year"].values.tolist()))
         if missing:
-            raise UsageError(f"the observations lack {len(missing)} of the years {first}-{last}: {missing}")
+            raise UsageError(f"the observations lack {len(missing)} of the years {first + offset}-{last + offset}: "
+                             f"{[y + offset for y in missing]}")
         da = da.sel(year=slice(first, last))
     return da
 

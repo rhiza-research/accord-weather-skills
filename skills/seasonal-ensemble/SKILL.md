@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_ensemble.py *)
 metadata:
   catalog-group: transforms
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # seasonal-ensemble
@@ -22,7 +22,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_ensemble.py -i A.zarr -i B.zarr [-i 
 ### Arguments
 
 - `--input`, `-i`: tercile probability Zarr store (a `probability` variable on a `tercile` dimension). Repeat for each member. All members must share one grid and one time layout. Required.
-- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: from `accord-fetch`, or built from any observation Zarr as in `seasonal-outlook`. Needed for `skill_weighted` and `drop_worst`, which score each member with `africas2s.skill`. Every member must then be a cross-validated hindcast.
+- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: built from any observation Zarr as in `seasonal-outlook`. Needed for `skill_weighted` and `drop_worst`, which score each member with `africas2s.skill`. Every member must then be a cross-validated hindcast. Label each season by its own year: a season that starts in the year after the issuance (MAM from a December issuance) is paired with that issuance's hindcast.
 - `--strategy`: `uniform` (default), `skill_weighted`, or `drop_worst`. `bma` is rejected in this version because it fits on continuous hindcasts.
 - `--optimize-ensemble`: rejected in this version, because the library optimizes on continuous hindcasts only.
 - `--primary-metric`: metric used when optimizing. Default `rpss`.

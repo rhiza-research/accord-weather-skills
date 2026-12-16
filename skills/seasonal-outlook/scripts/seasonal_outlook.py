@@ -22,7 +22,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.5.0"
+_SKILL_VERSION = "0.5.1"
 
 NMME_PRECIP_MODELS = ["nmme/ccsm4", "nmme/cfsv2", "nmme/geoss2s", "nmme/cansipsic4", "nmme/spear", "nmme/cesm1"]
 METHODS = ["cca", "bcsd", "qm", "dqm", "delta", "climatology", "rank-analog"]
@@ -129,7 +129,7 @@ def seasonal_outlook(output, init, target, bbox=None, models=None, model_hindcas
             tracks = acmaddl.assemble(roster, variable, init=init, target=target, region=region, verbose=False)
         except Exception as exc:  # noqa: BLE001
             raise UsageError(_models_failure(acmaddl, roster, variable, init, target, region, exc)) from exc
-    observed = C.obs_to_year_axis(obs, years=window)
+    observed = C.obs_to_year_axis(obs, years=window, init_month=int(str(init)[5:7]), target=target)
     predictand = f"input:{observed.name}"
 
     # Forecast-year probabilities: pooled aggregation measures spread across models; under CCA
@@ -161,7 +161,8 @@ def seasonal_outlook(output, init, target, bbox=None, models=None, model_hindcas
                                 hindcast_years=window)
     cv.attrs.update(request)
 
-    map_title = title or f"{target} {year} {variable} outlook ({method}, {len(models)} model{'s' if len(models) != 1 else ''})"
+    season_year = year + C.init_year_offset(month, target)
+    map_title = title or f"{target} {season_year} {variable} outlook ({method}, {len(models)} model{'s' if len(models) != 1 else ''})"
     africas2s.plot_terciles(result.tercile_forecast, title=map_title,
                             variable_kind="temp" if variable == "temp" else "precip")
     png = Path(outputs[2])

@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Needs network access when it fetches
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_outlook.py *)
 metadata:
   catalog-group: transforms
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # seasonal-outlook
@@ -29,7 +29,7 @@ Pass three `-o` flags, in this order: the forecast, the cross-validated hindcast
 - `--models`: acmadDL forecast product ID. Repeat for several models. Default: the six NMME precipitation models (`nmme/ccsm4`, `nmme/cfsv2`, `nmme/geoss2s`, `nmme/cansipsic4`, `nmme/spear`, and `nmme/cesm1`). Keep several, because with one model the pooled probabilities collapse to 0 or 1 except under `cca`.
 - `--model-hindcast`: a model's seasonal hindcast Zarr store to use instead of fetching `--models`: one value per init year (one lead, the season), members kept, on any grid. Repeat for several models. Hindcast years outside `--hindcast` are dropped.
 - `--model-forecast`: that model's forecast for `--init`, one per `--model-hindcast`, in the same order.
-- `--obs`: seasonal observations Zarr store: one value per year, on a `time` axis or a `year` dimension, covering every `--hindcast` year. Required. Any gridded observation source works; see "Observations from other skills" below. The forecast is issued on this grid.
+- `--obs`: seasonal observations Zarr store: one value per year, on a `time` axis or a `year` dimension, covering the season of every `--hindcast` year. Required. Any gridded observation source works; see "Observations from other skills" below. The forecast is issued on this grid. Label each season by its own year: a season that starts in the year after the issuance (MAM from a December issuance) is paired with that issuance's hindcast.
 - `--variable`, `-v`: `precip` (default) or `temp`.
 - `--hindcast`: `FIRST LAST` years. Default `1993 2016`.
 - `--method`: `cca` (default, PyCPT-style), `bcsd`, `qm`, `dqm`, `delta`, `climatology` (a no-skill baseline), or `rank-analog`.

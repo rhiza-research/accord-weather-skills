@@ -8,7 +8,7 @@ Every script wraps a public verb of acmadDL or africas2s, the same verbs that th
 
 | Skill | Group | What it does |
 | --- | --- | --- |
-| `accord-fetch` | fetchers | Fetches one acmadDL seasonal product as a Zarr store: a model hindcast (one `init_time` per year, members kept), its real-time forecast, or seasonal observations. |
+| `accord-fetch` | fetchers | Fetches one acmadDL seasonal product as a Zarr store: a model hindcast (one `init_time` per year, members kept) or its real-time forecast. |
 | `seasonal-downscale` | transforms | Runs `africas2s.downscale`: fits a method (BCSD, CCA, quantile mapping, and others) on the hindcast and issues one forecast on the observation grid. Not cross-validated. |
 | `seasonal-calibrate` | transforms | Runs `africas2s.calibrate`: ensemble regression, logit, or smoothed regression without regridding. With `--cv loyo`, it returns the leave-year-out hindcast. |
 | `seasonal-ensemble` | transforms | Runs `africas2s.ensemble`: combines tercile files with uniform, skill-weighted, or drop-worst weights. |

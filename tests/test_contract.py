@@ -252,3 +252,14 @@ def test_obs_to_year_axis_names_missing_years_and_refuses_one_field(year_obs):
         C.obs_to_year_axis(ds, years=(2001, 2004))
     with pytest.raises(UsageError, match="summarize-dim --by year"):
         C.obs_to_year_axis(year_obs.isel(year=0, drop=True).to_dataset())
+
+
+def test_obs_for_a_season_after_the_issuance_year_pair_with_the_issuance_year(year_obs):
+    ds = C.obs_to_standard(year_obs, product="p", variable="precip", target="MAM")   # MAM 2001-2012
+    same_year = C.obs_to_year_axis(ds, init_month=2, target="MAM")
+    december = C.obs_to_year_axis(ds, init_month=12, target="MAM", years=(2000, 2011))
+    assert same_year["year"].values.tolist() == list(range(2001, 2013))
+    assert december["year"].values.tolist() == list(range(2000, 2012))     # MAM 2001 is the December 2000 issuance
+    np.testing.assert_array_equal(december.sel(year=2000).values, same_year.sel(year=2001).values)
+    with pytest.raises(UsageError, match=r"lack 1 of the years 2002-2013: \[2013\]"):
+        C.obs_to_year_axis(ds, init_month=12, target="MAM", years=(2001, 2012))

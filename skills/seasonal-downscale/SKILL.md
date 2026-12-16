@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_downscale.py *)
 metadata:
   catalog-group: transforms
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # seasonal-downscale
@@ -22,7 +22,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_downscale.py --hindcast HIND.zarr --
 ### Arguments
 
 - `--hindcast`: model hindcast Zarr store from `accord-fetch` (one `init_time` per year, members kept). Required.
-- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: from `accord-fetch`, or built from any observation Zarr as in `seasonal-outlook` on the target grid. Required.
+- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: built from any observation Zarr as in `seasonal-outlook` on the target grid. Required. Label each season by its own year: a season that starts in the year after the issuance (MAM from a December issuance) is paired with that issuance's hindcast.
 - `--forecast`: the model's real-time forecast for one issuance. Without it, the skill predicts the last hindcast year as a quick check.
 - `--method`: africas2s method name: `bcsd` (default), `cca`, `qm`, `dqm`, `delta`, `climatology`, or `rank-analog`.
 - `--output-type`: `tercile` (default) for below, normal, and above probabilities, or `continuous` for the downscaled field.

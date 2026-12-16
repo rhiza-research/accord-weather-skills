@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.3.0"
+_SKILL_VERSION = "0.3.1"
 
 
 @weather_skill(name="seasonal-skill", version=_SKILL_VERSION)
@@ -50,7 +50,7 @@ def seasonal_skill(forecast, obs, output, metrics=None, options=None, **kwargs):
     probs = C.standard_to_terciles(forecast)
     if "year" not in probs.dims:
         raise UsageError("the hindcast has a single issuance; a cross-validated hindcast spans several years")
-    o = C.obs_to_year_axis(obs)
+    o = C.obs_to_year_axis(obs, init_month=probs.attrs.get("init_month"), target=probs.attrs.get("target_season"))
     try:
         report = africas2s.skill(probs, o, metrics=metrics, spatial=True, **C.parse_options(options))
     except (ValueError, KeyError, NotImplementedError, RuntimeError, TypeError) as exc:

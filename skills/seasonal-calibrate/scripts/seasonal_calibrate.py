@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.3.0"
+_SKILL_VERSION = "0.3.1"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 _TERCILE_METHOD = {"ereg": "gaussian", "logit": "logistic", "smoothed_regression": "parametric"}
@@ -74,8 +74,8 @@ def seasonal_calibrate(hindcast, obs, output, forecast=None, method="ereg", cv=N
     for h in hinds:
         if "year" not in h.dims:
             raise UsageError("--hindcast must hold several issuances (an init_time axis), not one forecast")
-    o = C.obs_to_year_axis(obs)
     month, season = _season_of(hinds[0], init_month, target)
+    o = C.obs_to_year_axis(obs, init_month=month, target=season)
     fcs = [C.to_year_axis(f) for f in (forecast or [])]
     for f in fcs:
         if "year" in f.dims:

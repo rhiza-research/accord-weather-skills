@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_skill.py *)
 metadata:
   catalog-group: transforms
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # seasonal-skill
@@ -22,7 +22,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_skill.py --forecast CV.zarr --obs OB
 ### Arguments
 
 - `--forecast`: a cross-validated tercile hindcast Zarr store: the output of `seasonal-calibrate --cv loyo`, or the hindcast output of `seasonal-outlook`. Required.
-- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: from `accord-fetch`, or built from any observation Zarr as in `seasonal-outlook`, on the same grid and years. Required.
+- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: built from any observation Zarr as in `seasonal-outlook`, on the same grid and years. Required. Label each season by its own year: a season that starts in the year after the issuance (MAM from a December issuance) is paired with that issuance's hindcast.
 - `--metrics`: metric name. Repeat for several metrics. Default `rpss`. Others: `roc`, `reliability`, `groc`, `2afc`, or the preset `svslrf`.
 - `--options`: JSON object forwarded to every metric, for example `{"bounded": true}` for RPSS.
 - `--output`, `-o`: output Zarr store.
