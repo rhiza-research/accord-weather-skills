@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #   "weather-skills-core>=0.1.1",
-#   "acmadDL @ git+https://github.com/ACMAD-Niamey/acmadDL@eda1fea8b262953fb1ce56098ce6432365be8e3b",
+#   "acmadDL @ git+https://github.com/rhiza-research/acmadDL@0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd",
 #   "africas2s @ git+https://github.com/ACMAD-Niamey/africas2s@86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f",
 # ]
 # [tool.uv]
@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.3.1"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 _TERCILE_METHOD = {"ereg": "gaussian", "logit": "logistic", "smoothed_regression": "parametric"}
@@ -44,8 +44,8 @@ def _labels(hinds):
 @weather_skill(name="seasonal-calibrate", version=_SKILL_VERSION)
 @weather_skill.argument("--hindcast", type=PREDICTOR, action="append", required=True, dest="hindcast",
                         help="Model hindcast Zarr from accord-fetch, already on the obs grid. Repeat for several models.")
-@weather_skill.argument("--obs", type=Dataset("observations"), required=True, dest="obs",
-                        help="Seasonal observations Zarr from accord-fetch (time, lat, lon).")
+@weather_skill.argument("--obs", type=Dataset("spatial"), required=True, dest="obs",
+                        help="Seasonal observations Zarr, one value per year (time axis or year dim).")
 @weather_skill.argument("--forecast", type=PREDICTOR, action="append", dest="forecast",
                         help="The model's real-time forecast (one issuance); one per --hindcast, same order.")
 @weather_skill.argument("--method", choices=["ereg", "logit", "smoothed_regression"], default="ereg",
@@ -74,8 +74,8 @@ def seasonal_calibrate(hindcast, obs, output, forecast=None, method="ereg", cv=N
     for h in hinds:
         if "year" not in h.dims:
             raise UsageError("--hindcast must hold several issuances (an init_time axis), not one forecast")
-    o = C.to_year_axis(obs)
     month, season = _season_of(hinds[0], init_month, target)
+    o = C.obs_to_year_axis(obs, init_month=month, target=season)
     fcs = [C.to_year_axis(f) for f in (forecast or [])]
     for f in fcs:
         if "year" in f.dims:
@@ -95,9 +95,9 @@ def seasonal_calibrate(hindcast, obs, output, forecast=None, method="ereg", cv=N
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     years = (int(min(int(h["year"].min()) for h in hinds)), int(max(int(h["year"].max()) for h in hinds)))
     if output_type == "tercile":
-        out = C.terciles_to_variables(result, init_month=month, target=season, cross_validated=bool(cv),
-                                      method=method, tercile_method=_TERCILE_METHOD.get(method),
-                                      cv_window=cv_window if cv else None, hindcast_years=years, forecast_year=year)
+        out = C.terciles_to_standard(result, init_month=month, target=season, cross_validated=bool(cv),
+                                     method=method, tercile_method=_TERCILE_METHOD.get(method),
+                                     cv_window=cv_window if cv else None, hindcast_years=years, forecast_year=year)
     else:
         out = C.predictor_to_standard(result, product=f"africas2s:calibrate-{method}", variable=o.name,
                                       init_month=month, target=season, forecast_year=year)

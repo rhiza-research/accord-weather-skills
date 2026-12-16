@@ -35,20 +35,10 @@ def test_forecast_fetch_is_one_issuance(tmp_path, skill, fake_acmaddl):
     assert "hindcast" not in fake_acmaddl["fetch"][-1]
 
 
-def test_obs_fetch_writes_observations(tmp_path, skill, fake_acmaddl):
-    out = tmp_path / "o.zarr"
-    run_skill(skill, "--product", "obs/chirps-v3-monthly", "-v", "precip", "--target", "MAM",
-              "--hindcast", "2001", "2012", "-o", str(out))
-    ds = xr.open_zarr(out, consolidated=True)
-    assert dict(ds.sizes) == {"time": 12, "lat": 3, "lon": 3} and str(ds["time"].values[0])[:10] == "2001-03-01"
-    assert ds["precip"].attrs["units"] == "mm month-1"
-    call = fake_acmaddl["fetch"][-1]
-    assert call["seasonal"] == "mean" and call["hindcast"] == (2001, 2012) and "init" not in call
-
-
-def test_obs_without_hindcast_is_a_usage_error(tmp_path, skill, fake_acmaddl, capsys):
+def test_obs_products_are_refused(tmp_path, skill, fake_acmaddl, capsys):
     run_expecting_usage_error(capsys, skill, "--product", "obs/chirps-v3-monthly", "-v", "precip", "--target", "MAM",
-                              "-o", str(tmp_path / "o.zarr"), match="--hindcast")
+                              "--hindcast", "2001", "2012", "-o", str(tmp_path / "o.zarr"), match="dynamical-fetch")
+    assert not fake_acmaddl["fetch"]
 
 
 def test_forecast_without_init_is_a_usage_error(tmp_path, skill, fake_acmaddl, capsys):
@@ -74,9 +64,9 @@ def test_acmaddl_availability_errors_reach_the_user_as_a_message(tmp_path, skill
 
 
 def test_grid_res_is_passed_to_acmaddl_and_needs_a_bbox(tmp_path, skill, fake_acmaddl, capsys):
-    run_skill(skill, "--product", "obs/chirps-v3-monthly", "-v", "precip", "--target", "MAM", "--hindcast", "2001", "2012",
-              "--bbox", "5/34/-5/42", "--grid-res", "1", "-o", str(tmp_path / "o.zarr"))
+    run_skill(skill, "--product", "nmme/ccsm4", "-v", "precip", "--init", "2025-02", "--target", "MAM", "--hindcast",
+              "2001", "2012", "--bbox", "5/34/-5/42", "--grid-res", "1", "-o", str(tmp_path / "o.zarr"))
     assert fake_acmaddl["fetch"][-1]["grid_res"] == 1.0
-    run_expecting_usage_error(capsys, skill, "--product", "obs/chirps-v3-monthly", "-v", "precip", "--target", "MAM",
-                              "--hindcast", "2001", "2012", "--grid-res", "1", "-o", str(tmp_path / "o2.zarr"),
+    run_expecting_usage_error(capsys, skill, "--product", "nmme/ccsm4", "-v", "precip", "--init", "2025-02", "--target",
+                              "MAM", "--hindcast", "2001", "2012", "--grid-res", "1", "-o", str(tmp_path / "o2.zarr"),
                               match="--grid-res needs --bbox")

@@ -40,7 +40,7 @@ requires-dist = [{ name = "skills-runner", git = "https://github.com/weather-ski
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "acmaddl", git = "https://github.com/ACMAD-Niamey/acmadDL?rev=eda1fea8b262953fb1ce56098ce6432365be8e3b" },
+    { name = "acmaddl", git = "https://github.com/rhiza-research/acmadDL?rev=0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd" },
     { name = "africas2s", git = "https://github.com/ACMAD-Niamey/africas2s?rev=86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f" },
     { name = "cartopy" },
     { name = "h5netcdf" },
@@ -54,8 +54,8 @@ dev = [
 
 [[package]]
 name = "acmaddl"
-version = "0.2.0"
-source = { git = "https://github.com/ACMAD-Niamey/acmadDL?rev=eda1fea8b262953fb1ce56098ce6432365be8e3b#eda1fea8b262953fb1ce56098ce6432365be8e3b" }
+version = "0.3.2"
+source = { git = "https://github.com/rhiza-research/acmadDL?rev=0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd#0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd" }
 dependencies = [
     { name = "cdsapi" },
     { name = "cfgrib" },
@@ -1681,8 +1681,8 @@ name = "httpcore2"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11" },
-    { name = "truststore" },
+    { name = "h11", marker = "sys_platform != 'emscripten'" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/c0/61/afa9d6b7452f9eca73f73d45324eb0bb52f098fd5e6049bf6b8263be9b4e/httpcore2-2.16.0.tar.gz", hash = "sha256:c72cd0413563b17e1cd8354677dff887466f8ec2551679759e93126534428643", size = 69886, upload-time = "2026-10-21T07:09:45.31Z" }
 wheels = [
@@ -2511,7 +2511,7 @@ name = "pexpect"
 version = "4.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess" },
+    { name = "ptyprocess", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/42/92/cc564bf6381ff43ce1f4d06852fc19a2f11d180f23dc32d9588bee2f149d/pexpect-4.9.0.tar.gz", hash = "sha256:ee7d41123f3c9911050ea2c2dac107568dc43b2d3b0c7557a33212c398ead30f", size = 166450, upload-time = "2023-11-25T09:07:26.339Z" }
 wheels = [

@@ -17,7 +17,7 @@ def test_downscale_tercile_output_is_not_cross_validated(tmp_path, skill, inputs
     out = tmp_path / "d.zarr"
     run_skill(skill, "--hindcast", inputs["hind"], "--obs", inputs["obs"], "--method", "bcsd", "-o", str(out))
     ds = xr.open_zarr(out, consolidated=True)
-    assert set(ds.data_vars) == set(C.PROB_VARS) and ds.attrs["cross_validated"] is False
+    assert C.is_tercile_file(ds) and ds.attrs["cross_validated"] is False
     assert ds.attrs["method"] == "bcsd" and ds.attrs["tercile_method"] == "counting"
     assert "init_time" not in ds.dims and str(ds["time"].values)[:4] == "2012"     # last hindcast year, no --forecast
     history = load_history(out)

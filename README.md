@@ -8,7 +8,7 @@ Every script wraps a public verb of acmadDL or africas2s, the same verbs that th
 
 | Skill | Group | What it does |
 | --- | --- | --- |
-| `accord-fetch` | fetchers | Fetches one acmadDL seasonal product as a Zarr store: a model hindcast (one `init_time` per year, members kept), its real-time forecast, or seasonal observations. |
+| `accord-fetch` | fetchers | Fetches one acmadDL seasonal product as a Zarr store: a model hindcast (one `init_time` per year, members kept) or its real-time forecast. |
 | `seasonal-downscale` | transforms | Runs `africas2s.downscale`: fits a method (BCSD, CCA, quantile mapping, and others) on the hindcast and issues one forecast on the observation grid. Not cross-validated. |
 | `seasonal-calibrate` | transforms | Runs `africas2s.calibrate`: ensemble regression, logit, or smoothed regression without regridding. With `--cv loyo`, it returns the leave-year-out hindcast. |
 | `seasonal-ensemble` | transforms | Runs `africas2s.ensemble`: combines tercile files with uniform, skill-weighted, or drop-worst weights. |
@@ -48,7 +48,7 @@ When this provider is in the catalog, the skills appear in the catalog's own `we
 
 The first run on a machine builds the script environment, which takes about a minute for 250 packages. Later runs start in seconds. The first `seasonal-outlook` for a new region downloads six models and CHIRPS and runs cross-validation, which takes 15 to 25 minutes. Repeats on the same machine take about 30 seconds, because acmadDL caches downloads under `ACMADDL_CACHE_DIR` (default `~/.nuthatch/caches`). The first `plot-terciles` might download Natural Earth borders.
 
-Credentials: `nmme/*` and `obs/chirps-*` need none. `c3s/*` needs a Copernicus CDS key, set through `CDSAPI_URL` and `CDSAPI_KEY` or `~/.cdsapirc`.
+Credentials: `nmme/*` needs none. `c3s/*` needs a Copernicus CDS key, set through `CDSAPI_URL` and `CDSAPI_KEY` or `~/.cdsapirc`.
 
 ## Get a Kenya outlook
 
@@ -61,13 +61,12 @@ uv run skills/seasonal-outlook/scripts/seasonal_outlook.py --init 2025-09 --targ
 
 Or you can run the building blocks, which let an agent choose each step:
 
-1. Fetch the model hindcast, the model forecast, and the observations onto one grid:
+1. Fetch the model hindcast and forecast, and build seasonal observations from CHIRPS (`dynamical-fetch`, then the steps under "Observations from other skills" in `skills/seasonal-outlook/SKILL.md`) and `coarsen` them onto the model grid as `chirps_ond.zarr`:
 
    ```bash
    F=skills; B=5/34/-5/42
    uv run $F/accord-fetch/scripts/accord_fetch.py --product nmme/ccsm4 -v precip --init 2025-09 --target OND --hindcast 1993 2016 --bbox $B --grid-res 1 -o ccsm4_hind.zarr
    uv run $F/accord-fetch/scripts/accord_fetch.py --product nmme/ccsm4 -v precip --init 2025-09 --target OND --bbox $B --grid-res 1 -o ccsm4_fc.zarr
-   uv run $F/accord-fetch/scripts/accord_fetch.py --product obs/chirps-v3-monthly -v precip --target OND --hindcast 1993 2016 --bbox $B --grid-res 1 -o chirps_ond.zarr
    ```
 
 2. Build the cross-validated hindcast and score it:
@@ -97,7 +96,7 @@ The weather-skills vocabulary has no year axis and no tercile dimension, so the 
 - A hindcast on ACCORD's `year` axis becomes an `init_time` axis (the first of the issuance month in each year) with one `lead_time`, the nominal offset to the target season. The variable carries `target_season`, `init_month`, `aggregation_period`, and `cell_methods`: `time: sum` for an amount such as NMME's seasonal totals in `mm`, `time: mean` for a rate or a temperature. Probabilities carry no `cell_methods`.
 - A single issuance is written the way Rhiza's own fetchers write forecasts: a scalar `time` plus a one-step `step` axis.
 - Seasonal observations become a `time` axis, one step per year at the season's first day. Precipitation stays the seasonal mean rate that acmadDL returns (`mm month-1` for CHIRPS monthly), labeled `cell_methods: time: mean`. For a seasonal total, run `convert-to-totals`.
-- Tercile probabilities are three variables, `prob_below`, `prob_normal`, and `prob_above`, each with `units = "1"`. The dataset carries `method`, `tercile_method`, `cv_window`, `hindcast_years`, and `cross_validated`.
+- Tercile probabilities are one variable, `probability` (`units = "1"`), on a `tercile` dimension. `tercile` holds each category's upper bound as a climatological quantile (`1/3`, `2/3`, `1`), and the `tercile_label` coordinate names them `below`, `normal`, and `above`. The probabilities sum to 1 in each valid cell. The dataset carries `method`, `tercile_method`, `cv_window`, `hindcast_years`, and `cross_validated`.
 
 `tools/accord_contract.py` implements all of this. It is copied into each skill as `scripts/accord_contract/__init__.py`, a package directory rather than a second script, because the catalog runner runs the one `.py` file directly inside `scripts/`, and `uv run` puts that directory on `sys.path`. `tools/sync_contract.py` keeps the copies identical, and a test fails when one drifts.
 
@@ -107,7 +106,7 @@ The weather-skills vocabulary has no year axis and no tercile dimension, so the 
 - A fetch's provenance history has one entry, the fetch itself. The `weather_skills_source` and `acmaddl_version` attributes say where the data came from.
 - `seasonal-ensemble` offers `uniform`, `skill_weighted`, and `drop_worst`. `bma` and `--optimize-ensemble` need continuous hindcasts, which the library doesn't take from tercile files. Skill-based weights are fit in sample, so only a uniform ensemble of hindcasts stays `cross_validated: true`.
 - A `lead_time` is nominal: the offset from the issuance to the season's first day in a non-leap year, and zero when the issuance month opens the season. `target_season` is the authoritative label.
-- `accord-fetch` is seasonal-shaped (`nmme/*`, `c3s/*`, `obs/*`). For acmadDL's sub-seasonal and daily products, use Rhiza's own fetchers.
+- `accord-fetch` is seasonal-shaped (`nmme/*`, `c3s/*`). For acmadDL's sub-seasonal and daily products, use Rhiza's own fetchers.
 
 ## Develop
 

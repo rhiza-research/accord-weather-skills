@@ -6,7 +6,7 @@ compatibility: Requires Python 3.12 and uv. Works offline once the inputs exist.
 allowed-tools: Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py *)
 metadata:
   catalog-group: transforms
-  version: "0.1.0"
+  version: "0.3.1"
 ---
 
 # seasonal-calibrate
@@ -27,7 +27,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py --hindcast A.zarr --hin
 ### Arguments
 
 - `--hindcast`: model hindcast Zarr store from `accord-fetch`, already on the observation grid. Repeat for several models. Required.
-- `--obs`: seasonal observations Zarr store from `accord-fetch`. Required.
+- `--obs`: seasonal observations Zarr store, one value per year on a `time` axis or a `year` dimension: built from any observation Zarr as in `seasonal-outlook`. Required. Label each season by its own year: a season that starts in the year after the issuance (MAM from a December issuance) is paired with that issuance's hindcast.
 - `--forecast`: the model's real-time forecast (one issuance), one per `--hindcast` and in the same order.
 - `--method`: `ereg` (default), `logit`, or `smoothed_regression`.
 - `--cv`: `loyo` returns the leave-year-out cross-validated hindcast instead of a forecast.
@@ -40,13 +40,13 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/seasonal_calibrate.py --hindcast A.zarr --hin
 
 ### Output
 
-- Tercile: `prob_below`, `prob_normal`, and `prob_above`, each with `units = "1"`. A forecast is one issuance (scalar `time` plus `step`), and a `--cv loyo` hindcast has one `init_time` per year. Attributes: `cross_validated` (true only with `--cv`), `method`, `tercile_method`, `cv_window`, and `hindcast_years`.
+- Tercile: `probability` (`units = "1"`) on a `tercile` dimension (upper bounds `1/3`, `2/3`, `1`; `tercile_label` below, normal, above). A forecast is one issuance (scalar `time` plus `step`), and a `--cv loyo` hindcast has one `init_time` per year. Attributes: `cross_validated` (true only with `--cv`), `method`, `tercile_method`, `cv_window`, and `hindcast_years`.
 - Deterministic: one variable named after the observations.
 
 ### Notes
 
 - Besides `seasonal-outlook`, `--cv loyo` is the only way to produce a hindcast that `seasonal-skill` accepts.
-- This skill doesn't regrid. Fetch the model and the observations with the same `accord-fetch --grid-res` so that they share a grid (NMME is 1°, CHIRPS 0.05°).
+- This skill doesn't regrid. Put the model on the observation grid first (`accord-fetch --grid-res`, or `coarsen` the observations onto the model grid); NMME is 1°, CHIRPS 0.05°.
 
 ### Example
 

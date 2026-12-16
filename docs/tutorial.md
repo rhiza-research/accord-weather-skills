@@ -151,7 +151,7 @@ accord-weather-skills seasonal-calibrate --hindcast ccsm4_hindcast.zarr --obs ch
   --cv loyo --cv-window 5 -o ccsm4_cv.zarr
 ```
 
-The output holds three variables, `prob_below`, `prob_normal`, and `prob_above`, one `init_time` per year, and the attribute `cross_validated: true`.
+The output holds one variable, `probability`, on a three-long `tercile` dimension, with one `init_time` per year and the attribute `cross_validated: true`.
 
 ## 5. Score it
 

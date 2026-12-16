@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #   "weather-skills-core>=0.1.1",
-#   "acmadDL @ git+https://github.com/ACMAD-Niamey/acmadDL@eda1fea8b262953fb1ce56098ce6432365be8e3b",
+#   "acmadDL @ git+https://github.com/rhiza-research/acmadDL@0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd",
 #   "africas2s @ git+https://github.com/ACMAD-Niamey/africas2s@86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f",
 # ]
 # [tool.uv]
@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.3.1"
 
 PREDICTOR = Dataset([("lat", "lon", "init_time", "member"), ("lat", "lon", "member")])   # a hindcast, or one issuance
 
@@ -35,8 +35,8 @@ def season_of(da, init_month, target):
 @weather_skill(name="seasonal-downscale", version=_SKILL_VERSION)
 @weather_skill.argument("--hindcast", type=PREDICTOR, required=True, dest="hindcast",
                         help="Model hindcast Zarr from accord-fetch: one init_time per year, members kept.")
-@weather_skill.argument("--obs", type=Dataset("observations"), required=True, dest="obs",
-                        help="Seasonal observations Zarr from accord-fetch (time, lat, lon): the target grid.")
+@weather_skill.argument("--obs", type=Dataset("spatial"), required=True, dest="obs",
+                        help="Seasonal observations Zarr, one value per year (time axis or year dim): the target grid.")
 @weather_skill.argument("--forecast", type=PREDICTOR, dest="forecast",
                         help="The model's real-time forecast (one issuance). Without it the last hindcast "
                              "year is predicted as a sanity check.")
@@ -61,8 +61,8 @@ def seasonal_downscale(hindcast, obs, output, forecast=None, method="bcsd", outp
     hind = C.to_year_axis(hindcast)
     if "year" not in hind.dims:
         raise UsageError("--hindcast must hold several issuances (a hindcast on an init_time axis), not one forecast")
-    o = C.to_year_axis(obs)
     month, season = season_of(hind, init_month, target)
+    o = C.obs_to_year_axis(obs, init_month=month, target=season)
     fc = None
     if forecast is not None:
         fc = C.to_year_axis(forecast)
@@ -79,9 +79,9 @@ def seasonal_downscale(hindcast, obs, output, forecast=None, method="bcsd", outp
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     years = (int(hind["year"].min()), int(hind["year"].max()))
     if output_type == "tercile":
-        out = C.terciles_to_variables(result, init_month=month, target=season, cross_validated=False,
-                                      method=method, tercile_method="counting", hindcast_years=years,
-                                      forecast_year=year)
+        out = C.terciles_to_standard(result, init_month=month, target=season, cross_validated=False,
+                                     method=method, tercile_method="counting", hindcast_years=years,
+                                     forecast_year=year)
     else:
         if result.attrs.get("units") is None and o.attrs.get("units") is not None:
             result = result.assign_attrs(units=o.attrs["units"])      # downscaled onto the predictand: its units

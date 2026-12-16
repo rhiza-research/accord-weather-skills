@@ -136,13 +136,14 @@ def run_expecting_usage_error(capsys, fn, *argv: str, match: str):
 
 
 @pytest.fixture
-def inputs(tmp_path, fake_acmaddl) -> dict:
-    """Hindcast, observations and a forecast Zarr written by accord-fetch over the stubbed acmadDL."""
+def inputs(tmp_path, fake_acmaddl, year_obs) -> dict:
+    """Hindcast and forecast Zarrs written by accord-fetch over the stubbed acmadDL, and seasonal observations."""
     fetch = load_skill("accord-fetch", "accord_fetch").accord_fetch
     paths = {k: str(tmp_path / f"{k}.zarr") for k in ("hind", "obs", "fc")}
     run_skill(fetch, "--product", "nmme/ccsm4", "-v", "precip", "--init", "2025-02", "--target", "MAM",
               "--hindcast", "2001", "2012", "-o", paths["hind"])
-    run_skill(fetch, "--product", "obs/chirps-v3-monthly", "-v", "precip", "--target", "MAM",
-              "--hindcast", "2001", "2012", "-o", paths["obs"])
+    import accord_contract as C
+
+    C.obs_to_standard(year_obs, product="obs", variable="precip", target="MAM").to_zarr(paths["obs"], consolidated=True)
     run_skill(fetch, "--product", "nmme/ccsm4", "-v", "precip", "--init", "2025-02", "--target", "MAM", "-o", paths["fc"])
     return paths

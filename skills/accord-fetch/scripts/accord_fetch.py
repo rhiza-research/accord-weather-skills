@@ -2,13 +2,13 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #   "weather-skills-core>=0.1.1",
-#   "acmadDL @ git+https://github.com/ACMAD-Niamey/acmadDL@eda1fea8b262953fb1ce56098ce6432365be8e3b",
+#   "acmadDL @ git+https://github.com/rhiza-research/acmadDL@0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd",
 #   "africas2s @ git+https://github.com/ACMAD-Niamey/africas2s@86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f",
 # ]
 # [tool.uv]
 # override-dependencies = ["zarr>=3.1.0", "xarray>=2026.7"]
 # ///
-"""Fetch one ACCORD seasonal product (hindcast, real-time forecast, or seasonal observations) as a weather-skills Zarr."""
+"""Fetch one ACCORD seasonal forecast product (hindcast or real-time forecast) as a weather-skills Zarr."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from weather_skills_core import UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 _INIT_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -39,24 +39,23 @@ def _array(ds, variable):
 
 @weather_skill(name="accord-fetch", version=_SKILL_VERSION)
 @weather_skill.argument("--product", required=True,
-                        help="acmadDL product id: nmme/* or c3s/* (forecast models), obs/* (observations).")
+                        help="acmadDL forecast product id: nmme/* or c3s/*.")
 @weather_skill.argument("-v", "--variable", required=True, help="Catalog field: precip, temp or sst.")
-@weather_skill.argument("--init", help="Issuance month YYYY-MM. Required for forecast models.")
+@weather_skill.argument("--init", help="Issuance month YYYY-MM. Required.")
 @weather_skill.argument("--target", required=True, help="Target season as month initials: MAM, JJAS, OND, ...")
 @weather_skill.argument("--bbox", help="N/W/S/E in decimal degrees. Default: the product's full domain.")
 @weather_skill.argument("--hindcast", nargs=2, type=int, metavar=("FIRST", "LAST"),
-                        help="Hindcast years, inclusive. Omit for a real-time forecast; required for obs/*.")
+                        help="Hindcast years, inclusive. Omit for a real-time forecast.")
 @weather_skill.argument("--grid-res", type=float,
-                        help="Interpolate onto a regular lat/lon grid of this spacing (degrees) over --bbox, so a model "
-                             "and its observations land on one grid for seasonal-calibrate.")
+                        help="Interpolate onto a regular lat/lon grid of this spacing (degrees) over --bbox, so model data "
+                             "from several sources lands on one grid.")
 @weather_skill.argument("--probe-latest", nargs="?", const="", metavar="PRODUCT", probe=True,
                         help="Print the latest available issuance (YYYY-MM-DD or none) and exit; no -o.")
 def accord_fetch(output, product, variable, init, target, bbox, hindcast, probe_latest, grid_res=None, **kwargs):
-    """Fetch one ACCORD seasonal product as a weather-skills Zarr.
+    """Fetch one ACCORD seasonal forecast product as a weather-skills Zarr.
 
-    A forecast model with --hindcast gives the multi-year hindcast (one init_time per
-    year); without it the real-time forecast for --init; an obs/* product gives the
-    seasonal mean per year as observations on a time axis.
+    With --hindcast, the multi-year hindcast (one init_time per year); without it the
+    real-time forecast for --init.
     """
     if probe_latest is not None:
         print("none")
@@ -75,10 +74,8 @@ def accord_fetch(output, product, variable, init, target, bbox, hindcast, probe_
         common["grid_res"] = float(grid_res)
     try:
         if product.startswith("obs/"):
-            if window is None:
-                raise UsageError("observations need --hindcast FIRST LAST (the years to fetch)")
-            raw = acmaddl.fetch(product, variable, hindcast=window, target=target, seasonal="mean", **common)
-            out = C.obs_to_standard(_array(raw, variable), product=product, variable=variable, target=target)
+            raise UsageError("accord-fetch serves forecast models only; build seasonal observations from "
+                             "dynamical-fetch CHIRPS (see seasonal-outlook's \"Observations from other skills\")")
         else:
             if not init:
                 raise UsageError("forecast models need --init YYYY-MM (the issuance month)")

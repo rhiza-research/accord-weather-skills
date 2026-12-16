@@ -30,10 +30,10 @@ def test_uniform_ensemble_of_two_cv_hindcasts(tmp_path, skill, tercile_files, in
     out = tmp_path / "e.zarr"
     run_skill(skill, "-i", tercile_files["cv1"], "-i", tercile_files["cv2"], "--obs", inputs["obs"], "-o", str(out))
     ds = xr.open_zarr(out, consolidated=True)
-    assert set(ds.data_vars) == set(C.PROB_VARS) and ds.sizes["init_time"] == 12
+    assert C.is_tercile_file(ds) and ds.sizes["init_time"] == 12
     assert ds.attrs["cross_validated"] is True and ds.attrs["method"] == "ensemble:uniform"
     assert list(ds.attrs["weights"]) == [0.5, 0.5] and len(ds.attrs["member_names"]) == 2
-    total = sum(ds[v] for v in C.PROB_VARS).values
+    total = ds["probability"].sum("tercile", skipna=False).values
     np.testing.assert_allclose(total[np.isfinite(total)], 1.0, atol=1e-6)
     assert load_history(out)[-1]["skill"] == "seasonal-ensemble"
 

@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #   "weather-skills-core>=0.1.1",
-#   "acmadDL @ git+https://github.com/ACMAD-Niamey/acmadDL@eda1fea8b262953fb1ce56098ce6432365be8e3b",
+#   "acmadDL @ git+https://github.com/rhiza-research/acmadDL@0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd",
 #   "africas2s @ git+https://github.com/ACMAD-Niamey/africas2s@86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f",
 #   "matplotlib",
 #   "cartopy",
@@ -21,7 +21,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.2.0"
 
 STYLES = ["acmad", "icpac", "icpac-onset", "icpac-temperature", "noaa-cpc"]
 
@@ -44,9 +44,9 @@ def plot_terciles(ds, output, title=None, variable_kind="precip", style=None, sm
     import africas2s
 
     if not C.is_tercile_file(ds):
-        raise UsageError("plot-terciles draws tercile probability files (prob_below/prob_normal/prob_above); "
+        raise UsageError("plot-terciles draws tercile probability files (a probability variable on a tercile dimension); "
                          f"the input has {list(ds.data_vars)}")
-    probs = C.variables_to_terciles(ds)
+    probs = C.standard_to_terciles(ds)
     if "year" in probs.dims:
         raise UsageError("one issuance per map: this file has an init_time axis (a hindcast); select one init_time first")
     style_obj = africas2s.TercileStyle.named(style) if style else None

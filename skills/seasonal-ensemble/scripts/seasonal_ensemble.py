@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #   "weather-skills-core>=0.1.1",
-#   "acmadDL @ git+https://github.com/ACMAD-Niamey/acmadDL@eda1fea8b262953fb1ce56098ce6432365be8e3b",
+#   "acmadDL @ git+https://github.com/rhiza-research/acmadDL@0e6d5fb865841fdb42ac564f0bc5b5e38a4803bd",
 #   "africas2s @ git+https://github.com/ACMAD-Niamey/africas2s@86be4da2ac8ef71034cbf59d1f6ea64f19d2dd8f",
 # ]
 # [tool.uv]
@@ -17,7 +17,7 @@ from weather_skills_core import Dataset, UsageError, weather_skill
 import accord_contract as C
 
 # Kept in lockstep with SKILL.md metadata.version.
-_SKILL_VERSION = "0.1.0"
+_SKILL_VERSION = "0.3.1"
 
 
 def _label(ds, i):
@@ -28,7 +28,7 @@ def _label(ds, i):
 @weather_skill(name="seasonal-ensemble", version=_SKILL_VERSION)
 @weather_skill.argument("-i", "--input", type=Dataset("any"), action="append", required=True, dest="ds",
                         help="Tercile probability Zarrs to combine (seasonal-downscale/-calibrate/-outlook output). Repeat -i.")
-@weather_skill.argument("--obs", type=Dataset("observations"), dest="obs",
+@weather_skill.argument("--obs", type=Dataset("spatial"), dest="obs",
                         help="Seasonal observations; needed for skill-based weighting and the error-variance diagnostic.")
 @weather_skill.argument("--strategy", choices=["uniform", "skill_weighted", "bma", "drop_worst"], default="uniform",
                         help="How members are weighted (default uniform).")
@@ -49,12 +49,12 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
     inputs = list(ds) if isinstance(ds, (list, tuple)) else [ds]
     for d in inputs:
         if not C.is_tercile_file(d):
-            raise UsageError("version 1 combines tercile probability files (prob_below/prob_normal/prob_above); "
+            raise UsageError("version 1 combines tercile probability files (a probability variable on a tercile dimension); "
                              f"an input has {list(d.data_vars)}")
     forecasts = []
     names = []
     for i, d in enumerate(inputs):
-        probs = C.variables_to_terciles(d)
+        probs = C.standard_to_terciles(d)
         name = _label(d, i)
         name = name if name not in names else f"{name}_{i + 1}"
         probs.name = name
@@ -65,7 +65,9 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
     # Uniform weights fit nothing, so an ensemble of honest hindcasts is still honest. Skill-based
     # weights are fit on the same years the result would be scored on: label that in-sample.
     cross_validated = all_cv and strategy == "uniform"
-    o = C.to_year_axis(obs) if obs is not None else None
+    first_attrs = forecasts[0].attrs
+    o = C.obs_to_year_axis(obs, init_month=first_attrs.get("init_month"),
+                           target=first_attrs.get("target_season")) if obs is not None else None
     if strategy == "bma" or optimize_ensemble:
         raise UsageError("bma and --optimize-ensemble fit on continuous hindcasts, which africas2s.ensemble "
                          "cannot do from tercile files; version 1 offers uniform, skill_weighted and drop_worst")
@@ -88,10 +90,10 @@ def seasonal_ensemble(ds, output, obs=None, strategy="uniform", optimize_ensembl
         raise UsageError(f"{type(exc).__name__}: {exc}") from exc
     first = forecasts[0]
     years = inputs[0].attrs.get("hindcast_years") or None
-    out = C.terciles_to_variables(res.forecast, init_month=int(first.attrs["init_month"]), target=first.attrs["target_season"],
-                                  cross_validated=cross_validated, method=f"ensemble:{strategy}",
-                                  tercile_method="combined", hindcast_years=tuple(years) if years else None,
-                                  forecast_year=first.attrs.get("forecast_year"))
+    out = C.terciles_to_standard(res.forecast, init_month=int(first.attrs["init_month"]), target=first.attrs["target_season"],
+                                 cross_validated=cross_validated, method=f"ensemble:{strategy}",
+                                 tercile_method="combined", hindcast_years=tuple(years) if years else None,
+                                 forecast_year=first.attrs.get("forecast_year"))
     out.attrs.update(weights=[float(w) for w in res.weights], member_names=[str(n) for n in res.member_names],
                      effective_n=float(res.effective_n), gate_passed=bool(res.gate_passed),
                      members_cross_validated=[bool(d.attrs.get("cross_validated") is True) for d in inputs],
